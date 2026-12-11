@@ -296,8 +296,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                               <img
                                 src={getProductLogoUrl(product.id, product.name)}
                                 alt={product.name}
+                                width={40}
+                                height={40}
                                 className="w-full h-full object-contain"
-                                loading="lazy"
+                                loading="eager"
+                                decoding="sync"
                               />
                             </div>
 

@@ -100,6 +100,12 @@
   scrollbar-width: none;
 }
 
+/* Skip off-screen layout/paint cost for long product grids so above-the-fold images paint immediately */
+.catalog-card-opt {
+  content-visibility: auto;
+  contain-intrinsic-size: 300px 470px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;

@@ -41,7 +41,7 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
   return (
     <article
       id={`product-card-${product.id}`}
-      className="group bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-xl hover:shadow-slate-900/6 hover:border-emerald-300/80 hover:-translate-y-0.5 transition-all duration-200 flex flex-col overflow-hidden text-left"
+      className="catalog-card-opt group bg-white rounded-2xl border border-slate-200/80 shadow-xs hover:shadow-xl hover:shadow-slate-900/6 hover:border-emerald-300/80 hover:-translate-y-0.5 transition-all duration-200 flex flex-col overflow-hidden text-left"
     >
       {/* Product Logo Stage */}
       <a

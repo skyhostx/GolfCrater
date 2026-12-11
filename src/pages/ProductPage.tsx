@@ -218,6 +218,10 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                   <img
                     src={getProductLogoUrl(product.id, product.name)}
                     alt={`${product.name} logo`}
+                    width={48}
+                    height={48}
+                    loading="eager"
+                    decoding="sync"
                     className="w-12 h-12 rounded-xl object-contain border border-slate-200 bg-white p-1.5 shrink-0 mt-0.5 shadow-2xs"
                   />
                   <h1 className="font-display text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">

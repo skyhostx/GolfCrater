@@ -8,13 +8,14 @@ interface ProductLogoProps {
   size?: 'small' | 'medium' | 'large';
 }
 
-export const ProductLogo: React.FC<ProductLogoProps> = ({
+export const ProductLogo: React.FC<ProductLogoProps> = React.memo(({
   productId,
   productName,
   className = '',
   size = 'medium',
 }) => {
   const logoSrc = getProductLogoUrl(productId, productName);
+  const pixelSize = size === 'small' ? 56 : size === 'large' ? 208 : 128;
 
   return (
     <div
@@ -32,11 +33,13 @@ export const ProductLogo: React.FC<ProductLogoProps> = ({
         <img
           src={logoSrc}
           alt={`${productName} logo`}
+          width={pixelSize}
+          height={pixelSize}
           className="w-full h-full object-contain"
-          loading="lazy"
-          decoding="async"
+          loading="eager"
+          decoding="sync"
         />
       </div>
     </div>
   );
-};
+});

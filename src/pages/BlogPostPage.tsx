@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { BlogPost } from '../data/blogPostsData';
 import { Product, ProductVariant } from '../types';
 import { AppRoute } from '../utils/navigation';
@@ -6,6 +6,7 @@ import { SEO } from '../components/SEO';
 import { ProductLogo } from '../components/ProductLogo';
 import { BlogImage } from '../components/BlogImage';
 import { AuthorAvatar } from '../components/AuthorAvatar';
+import { optimizeImageUrl, preloadImage } from '../utils/imageOptimization';
 import {
   ArrowLeft,
   Calendar,
@@ -64,6 +65,17 @@ export const BlogPostPage: React.FC<BlogPostPageProps> = ({
       .filter((p) => p.id !== post.id && (p.category === post.category || p.categorySlug === post.categorySlug))
       .slice(0, 3);
   }, [allPosts, post]);
+
+  // Preload article section photos quietly so they appear instantly when scrolling
+  useEffect(() => {
+    post.sections.forEach((sec) => {
+      if (sec.image?.url) {
+        preloadImage(
+          optimizeImageUrl(sec.image.url, { width: 760, height: 428, quality: 72 })
+        );
+      }
+    });
+  }, [post]);
 
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, route: AppRoute) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -206,6 +218,7 @@ export const BlogPostPage: React.FC<BlogPostPageProps> = ({
             src={post.coverImage}
             alt={post.coverImageAlt}
             fallbackCategory={post.category}
+            variant="banner"
             priority={true}
             className="w-full h-full"
           />
@@ -278,6 +291,7 @@ export const BlogPostPage: React.FC<BlogPostPageProps> = ({
                         src={section.image.url}
                         alt={section.image.alt}
                         fallbackCategory={post.category}
+                        variant="section"
                         className="w-full h-full hover:scale-102 transition-transform duration-300"
                       />
                     </div>
@@ -638,6 +652,7 @@ export const BlogPostPage: React.FC<BlogPostPageProps> = ({
                         src={relPost.coverImage}
                         alt={relPost.coverImageAlt}
                         fallbackCategory={relPost.category}
+                        variant="card"
                         className="w-full h-full group-hover:scale-105 transition-transform duration-300"
                       />
                     </div>

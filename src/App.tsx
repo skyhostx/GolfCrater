@@ -12,6 +12,7 @@ import { SEO } from './components/SEO';
 import { getCategorySeo, getProductSeo, getSiteStructuredData } from './utils/seoData';
 import { FloatingContactWidget } from './components/FloatingContactWidget';
 import { CustomCursor } from './components/CustomCursor';
+import { optimizeImageUrl, preloadImage } from './utils/imageOptimization';
 import { Check } from 'lucide-react';
 
 // Lazy-loaded secondary pages & heavy modals to keep initial load ultra-fast
@@ -43,6 +44,24 @@ const CartDrawer = lazy(() => loadCartDrawer().then((m) => ({ default: m.CartDra
 const CheckoutModal = lazy(() => loadCheckoutModal().then((m) => ({ default: m.CheckoutModal })));
 const SearchModal = lazy(() => loadSearchModal().then((m) => ({ default: m.SearchModal })));
 
+const TOP_BLOG_COVER_URLS = [
+  'https://images.unsplash.com/photo-1573164713988-8665fc963095?auto=format&fit=crop&w=1200&q=80',
+  'https://images.unsplash.com/photo-1556742044-3c52d6e88c62?auto=format&fit=crop&w=1200&q=80',
+  'https://images.unsplash.com/photo-1611162617474-5b21e879e113?auto=format&fit=crop&w=1200&q=80',
+];
+
+let blogHeroPreloaded = false;
+function preloadTopBlogImages() {
+  if (blogHeroPreloaded) return;
+  blogHeroPreloaded = true;
+  preloadImage(
+    optimizeImageUrl(TOP_BLOG_COVER_URLS[0], { width: 840, height: 525, quality: 74 })
+  );
+  TOP_BLOG_COVER_URLS.forEach((u) => {
+    preloadImage(optimizeImageUrl(u, { width: 520, height: 325, quality: 68 }));
+  });
+}
+
 function prefetchPathChunk(pathname: string) {
   const p = pathname.toLowerCase();
   if (p.startsWith('/contact')) void loadContactPage();
@@ -51,8 +70,12 @@ function prefetchPathChunk(pathname: string) {
   else if (p.startsWith('/pricing')) void loadPricingPage();
   else if (p.startsWith('/faq')) void loadFaqPage();
   else if (p.startsWith('/track-order')) void loadOrderTrackingPage();
-  else if (p === '/blog') void loadBlogPage();
-  else if (p.startsWith('/blog/')) void loadBlogPostRoute();
+  else if (p === '/blog') {
+    void loadBlogPage();
+    preloadTopBlogImages();
+  } else if (p.startsWith('/blog/')) {
+    void loadBlogPostRoute();
+  }
 }
 
 export default function App() {

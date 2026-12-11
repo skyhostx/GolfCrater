@@ -1,5 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Image as ImageIcon, ShieldCheck } from 'lucide-react';
+import {
+  buildResponsiveSrcSet,
+  isImageLoaded,
+  markImageLoaded,
+  optimizeImageUrl,
+} from '../utils/imageOptimization';
+
+export type BlogImageVariant = 'card' | 'featured' | 'banner' | 'section';
 
 interface BlogImageProps {
   src: string;
@@ -7,42 +15,122 @@ interface BlogImageProps {
   className?: string;
   fallbackCategory?: string;
   priority?: boolean;
+  variant?: BlogImageVariant;
 }
 
-// Fallback high-reliability image if primary fails
-const DEFAULT_FALLBACK_URL =
-  'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1200&q=80';
+const VARIANT_CONFIG: Record<
+  BlogImageVariant,
+  {
+    width: number;
+    height: number;
+    quality: number;
+    widths: number[];
+    aspectRatio: number;
+    sizes: string;
+  }
+> = {
+  card: {
+    width: 520,
+    height: 325,
+    quality: 68,
+    widths: [360, 520, 720],
+    aspectRatio: 16 / 10,
+    sizes: '(max-width: 768px) 92vw, (max-width: 1024px) 46vw, 380px',
+  },
+  featured: {
+    width: 840,
+    height: 525,
+    quality: 74,
+    widths: [480, 720, 960],
+    aspectRatio: 16 / 10,
+    sizes: '(max-width: 1024px) 95vw, 720px',
+  },
+  banner: {
+    width: 960,
+    height: 540,
+    quality: 74,
+    widths: [480, 800, 1080],
+    aspectRatio: 16 / 9,
+    sizes: '(max-width: 1024px) 95vw, 960px',
+  },
+  section: {
+    width: 760,
+    height: 428,
+    quality: 72,
+    widths: [480, 760, 960],
+    aspectRatio: 16 / 9,
+    sizes: '(max-width: 1024px) 92vw, 760px',
+  },
+};
 
-export const BlogImage: React.FC<BlogImageProps> = ({
+const DEFAULT_FALLBACK_URL =
+  'https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=640&h=400&fm=webp&q=70';
+
+export const BlogImage: React.FC<BlogImageProps> = React.memo(({
   src,
   alt,
   className = '',
   fallbackCategory,
   priority = false,
+  variant = 'card',
 }) => {
-  const [currentSrc, setCurrentSrc] = useState<string>(src);
+  const cfg = VARIANT_CONFIG[variant];
+
+  const optimizedSrc = useMemo(
+    () =>
+      optimizeImageUrl(src, {
+        width: cfg.width,
+        height: cfg.height,
+        quality: cfg.quality,
+      }),
+    [src, cfg.width, cfg.height, cfg.quality]
+  );
+
+  const responsiveSrcSet = useMemo(
+    () => buildResponsiveSrcSet(src, cfg.widths, cfg.aspectRatio, cfg.quality),
+    [src, cfg.widths, cfg.aspectRatio, cfg.quality]
+  );
+
+  const [currentSrc, setCurrentSrc] = useState<string>(optimizedSrc);
+  const [useSrcSet, setUseSrcSet] = useState<boolean>(true);
   const [hasError, setHasError] = useState<boolean>(false);
   const [hasFallbackFailed, setHasFallbackFailed] = useState<boolean>(false);
-  const [isLoaded, setIsLoaded] = useState<boolean>(false);
+  const [isLoaded, setIsLoaded] = useState<boolean>(() => isImageLoaded(optimizedSrc));
+  const imgRef = useRef<HTMLImageElement | null>(null);
 
-  // Sync state if src prop changes
   useEffect(() => {
-    setCurrentSrc(src);
+    setCurrentSrc(optimizedSrc);
+    setUseSrcSet(true);
     setHasError(false);
     setHasFallbackFailed(false);
-    setIsLoaded(false);
-  }, [src]);
+    const alreadyCached = isImageLoaded(optimizedSrc);
+    setIsLoaded(alreadyCached);
+  }, [optimizedSrc]);
+
+  // Immediately reveal browser-cached images without waiting for onLoad
+  useEffect(() => {
+    const img = imgRef.current;
+    if (img && img.complete && img.naturalWidth > 0) {
+      markImageLoaded(currentSrc);
+      setIsLoaded(true);
+    }
+  }, [currentSrc]);
+
+  const handleLoad = () => {
+    markImageLoaded(currentSrc);
+    setIsLoaded(true);
+  };
 
   const handleError = () => {
     if (!hasError && currentSrc !== DEFAULT_FALLBACK_URL) {
       setHasError(true);
+      setUseSrcSet(false);
       setCurrentSrc(DEFAULT_FALLBACK_URL);
     } else {
       setHasFallbackFailed(true);
     }
   };
 
-  // If even the fallback image fails or network is blocked, render a styled SVG graphic card
   if (hasFallbackFailed) {
     return (
       <div
@@ -74,23 +162,31 @@ export const BlogImage: React.FC<BlogImageProps> = ({
 
   return (
     <div className={`relative w-full h-full overflow-hidden bg-slate-100 ${className}`}>
-      {/* Loading Skeleton */}
       {!isLoaded && (
-        <div className="absolute inset-0 bg-slate-200/70 animate-pulse" />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-br from-slate-100 via-slate-200/70 to-slate-100 animate-pulse"
+        />
       )}
 
       <img
+        ref={imgRef}
         src={currentSrc}
+        srcSet={useSrcSet ? responsiveSrcSet : undefined}
+        sizes={useSrcSet && responsiveSrcSet ? cfg.sizes : undefined}
+        width={cfg.width}
+        height={cfg.height}
         alt={alt}
         referrerPolicy="no-referrer"
         loading={priority ? 'eager' : 'lazy'}
-        decoding="async"
-        onLoad={() => setIsLoaded(true)}
+        fetchPriority={priority ? 'high' : 'auto'}
+        decoding={priority ? 'sync' : 'async'}
+        onLoad={handleLoad}
         onError={handleError}
-        className={`w-full h-full object-cover transition-opacity duration-300 ${
+        className={`w-full h-full object-cover transition-opacity duration-150 ${
           isLoaded ? 'opacity-100' : 'opacity-0'
         }`}
       />
     </div>
   );
-};
+});

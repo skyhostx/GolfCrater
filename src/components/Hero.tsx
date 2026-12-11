@@ -140,6 +140,10 @@ export const Hero: React.FC<HeroProps> = ({
                         <img
                           src={getProductLogoUrl(item.id, item.name)}
                           alt={item.name}
+                          width={44}
+                          height={44}
+                          loading="eager"
+                          decoding="sync"
                           className="w-full h-full object-contain"
                         />
                       </div>

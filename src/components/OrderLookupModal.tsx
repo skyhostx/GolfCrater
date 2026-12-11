@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Order } from '../types';
+import { PRODUCT_LOGOS } from '../data/productLogos';
 import { 
   X, 
   Search, 
@@ -52,7 +53,7 @@ export const OrderLookupModal: React.FC<OrderLookupModalProps> = ({
           {
             productId: 'buy-google-reviews',
             productName: 'Buy Google Reviews',
-            productImage: 'https://images.unsplash.com/photo-1573164713988-8665fc963095?auto=format&fit=crop&w=800&q=80',
+            productImage: PRODUCT_LOGOS['buy-google-reviews'],
             category: 'Reviews',
             variant: { id: 'g-10', name: '10 Google Reviews', price: 58 },
             quantity: 1,

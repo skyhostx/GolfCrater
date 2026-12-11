@@ -586,11 +586,11 @@ export const PRODUCT_LOGOS: Record<string, string> = {
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="100%" height="100%">
       <rect width="200" height="200" rx="44" fill="#000000"/>
       <g transform="translate(72, 28) scale(1.1)">
-        {/* TikTok cyan shadow */}
+        <!-- TikTok cyan shadow -->
         <path d="M38 0 H28 V52 C28 62 20 70 10 70 C0 70 -8 62 -8 52 C-8 42 0 34 10 34 V22 C-6 22 -20 36 -20 52 C-20 68 -6 82 10 82 C26 82 40 68 40 52 V24 C48 30 58 34 68 34 V22 C56 22 46 12 46 0 H38 Z" fill="#25F4EE" transform="translate(-3, 0)"/>
-        {/* TikTok magenta shadow */}
+        <!-- TikTok magenta shadow -->
         <path d="M38 0 H28 V52 C28 62 20 70 10 70 C0 70 -8 62 -8 52 C-8 42 0 34 10 34 V22 C-6 22 -20 36 -20 52 C-20 68 -6 82 10 82 C26 82 40 68 40 52 V24 C48 30 58 34 68 34 V22 C56 22 46 12 46 0 H38 Z" fill="#FE2C55" transform="translate(3, 0)"/>
-        {/* TikTok white center */}
+        <!-- TikTok white center -->
         <path d="M38 0 H28 V52 C28 62 20 70 10 70 C0 70 -8 62 -8 52 C-8 42 0 34 10 34 V22 C-6 22 -20 36 -20 52 C-20 68 -6 82 10 82 C26 82 40 68 40 52 V24 C48 30 58 34 68 34 V22 C56 22 46 12 46 0 H38 Z" fill="#FFFFFF"/>
       </g>
       <text x="100" y="148" text-anchor="middle" fill="#FFFFFF" font-size="18" font-weight="900" font-family="Arial, sans-serif" letter-spacing="1.5">TikTok</text>
