@@ -92,18 +92,18 @@ export default function App() {
     };
   }, []);
 
-  // Clean Path Navigation handler (e.g. /category/crypto-account)
+  // Full-page navigation handler so clicking any page link or logo reloads the entire website
   const navigateTo = (route: AppRoute) => {
     const newPath = routeToPath(route);
-    if (window.location.pathname !== newPath) {
-      window.history.pushState(null, '', newPath);
+    if (
+      window.location.pathname === newPath &&
+      !window.location.search &&
+      !window.location.hash
+    ) {
+      window.location.reload();
+    } else {
+      window.location.assign(newPath);
     }
-    // Also remove hash if any was present
-    if (window.location.hash) {
-      window.history.replaceState(null, '', newPath);
-    }
-    setCurrentRoute(route);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   useEffect(() => {
@@ -204,10 +204,22 @@ export default function App() {
   };
 
   const handleOrderCompleted = (newOrder: Order) => {
-    setOrders((prev) => [newOrder, ...prev]);
+    setOrders((prev) => {
+      const next = [newOrder, ...prev];
+      try {
+        localStorage.setItem('golfcrater_orders', JSON.stringify(next));
+      } catch (e) {
+        console.error(e);
+      }
+      return next;
+    });
     setCart([]); // Clear cart after successful payment
+    try {
+      localStorage.setItem('golfcrater_cart', JSON.stringify([]));
+    } catch (e) {
+      console.error(e);
+    }
     showToast(`Order ${newOrder.id} placed successfully!`);
-    navigateTo({ page: 'track-order' });
   };
 
   // Render the active page component with exact SEO metadata

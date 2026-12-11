@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { sendContactFormNotification } from '../utils/emailNotifications';
 import { 
   X, 
   Send, 
@@ -21,13 +22,26 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
   const [category, setCategory] = useState('General Inquiry');
   const [message, setMessage] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim() || !message.trim()) return;
-    setSubmitted(true);
+    if (!email.trim() || !message.trim() || submitting) return;
+    setSubmitting(true);
+    try {
+      await sendContactFormNotification({
+        source: 'contact_modal',
+        name,
+        email,
+        subject: category,
+        message,
+      });
+    } finally {
+      setSubmitting(false);
+      setSubmitted(true);
+    }
   };
 
   return (
@@ -181,10 +195,11 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
 
               <button
                 type="submit"
-                className="w-full py-3 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center space-x-2 cursor-pointer"
+                disabled={submitting}
+                className="w-full py-3 bg-emerald-400 hover:bg-emerald-300 disabled:opacity-60 text-slate-950 font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center space-x-2 cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" />
-                <span>Submit Inquiry</span>
+                <span>{submitting ? 'Submitting Inquiry...' : 'Submit Inquiry'}</span>
               </button>
 
               <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">

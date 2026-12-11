@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AppRoute } from '../utils/navigation';
 import { FAQS } from '../data/products';
+import { sendContactFormNotification } from '../utils/emailNotifications';
 import { 
   Mail, 
   Send, 
@@ -28,10 +29,25 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onNavigate }) => {
     message: '',
   });
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      await sendContactFormNotification({
+        source: 'contact',
+        name: formData.name,
+        email: formData.email,
+        subject: formData.subject,
+        orderId: formData.orderId,
+        message: formData.message,
+      });
+    } finally {
+      setSubmitting(false);
+      setSubmitted(true);
+    }
   };
 
   return (
@@ -259,9 +275,10 @@ export const ContactPage: React.FC<ContactPageProps> = ({ onNavigate }) => {
 
                   <button
                     type="submit"
-                    className="w-full py-3.5 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-xs rounded-xl shadow-md transition-all cursor-pointer"
+                    disabled={submitting}
+                    className="w-full py-3.5 bg-emerald-400 hover:bg-emerald-300 disabled:opacity-60 text-slate-950 font-extrabold text-xs rounded-xl shadow-md transition-all cursor-pointer"
                   >
-                    Submit Support Ticket
+                    {submitting ? 'Sending Support Ticket...' : 'Submit Support Ticket'}
                   </button>
                 </form>
               )}

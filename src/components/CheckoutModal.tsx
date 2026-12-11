@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { CartItem, Order } from '../types';
+import { sendOrderEmailNotification } from '../utils/emailNotifications';
 import confetti from 'canvas-confetti';
 import QRCode from 'qrcode';
 import { 
@@ -390,8 +391,29 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         accessCredentialsOrNotes: `Order #${randomId} confirmed. Verification handshake passed. Encrypted credentials docket prepared for ${email}. Support dispatch notified.`
       };
 
+      const paymentMethodLabel =
+        paymentMethod === 'crypto'
+          ? `Cryptocurrency (${CRYPTO_WALLETS[cryptoCoin].name} - ${cryptoCoin})`
+          : paymentMethod === 'skrill'
+          ? 'Skrill E-Wallet'
+          : `Bank Transfer (${BANK_ACCOUNTS[bankTab].label})`;
+
+      const paymentDetails =
+        paymentMethod === 'crypto'
+          ? `Coin/Network: ${CRYPTO_WALLETS[cryptoCoin].network}\nDeposit Wallet: ${CRYPTO_WALLETS[cryptoCoin].address}\nTxID / Hash: ${txHash.trim()}`
+          : paymentMethod === 'skrill'
+          ? `Merchant Skrill Email: ${SKRILL_CONFIG.email}\nSender Email / Skrill Ref: ${skrillReference.trim()}`
+          : `Account Option: ${BANK_ACCOUNTS[bankTab].label}\nBeneficiary: Md Sayrul Islam\nWire / Transfer Ref: ${bankTransferRef.trim()}`;
+
       setCompletedOrder(newOrder);
       onOrderComplete(newOrder);
+
+      // Dispatch complete order summary email to onlinespay247@gmail.com
+      void sendOrderEmailNotification(newOrder, {
+        paymentMethodLabel,
+        paymentDetails,
+        promoCode: discountCode,
+      });
 
       // Trigger celebration confetti
       confetti({

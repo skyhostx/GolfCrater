@@ -1,15 +1,23 @@
 import React, { useState } from 'react';
 import { Mail, CheckCircle2, ArrowRight } from 'lucide-react';
+import { sendNewsletterNotification } from '../utils/emailNotifications';
 
 export const Newsletter: React.FC = () => {
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim() || !email.includes('@')) return;
-    setSubscribed(true);
-    setEmail('');
+    if (!email.trim() || !email.includes('@') || submitting) return;
+    setSubmitting(true);
+    try {
+      await sendNewsletterNotification(email.trim());
+    } finally {
+      setSubmitting(false);
+      setSubscribed(true);
+      setEmail('');
+    }
   };
 
   return (
@@ -45,9 +53,10 @@ export const Newsletter: React.FC = () => {
             />
             <button
               type="submit"
-              className="px-6 py-3.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs sm:text-sm transition-all shadow-md shadow-emerald-500/20 cursor-pointer flex items-center justify-center space-x-1 shrink-0"
+              disabled={submitting}
+              className="px-6 py-3.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 disabled:opacity-60 text-slate-950 font-bold text-xs sm:text-sm transition-all shadow-md shadow-emerald-500/20 cursor-pointer flex items-center justify-center space-x-1 shrink-0"
             >
-              <span>Subscribe</span>
+              <span>{submitting ? 'Subscribing...' : 'Subscribe'}</span>
               <ArrowRight className="w-4 h-4 text-slate-950" />
             </button>
           </form>

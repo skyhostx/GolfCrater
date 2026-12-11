@@ -5,7 +5,7 @@ import {
   Lock, 
   CreditCard
 } from 'lucide-react';
-import { AppRoute, categoryToSlug } from '../utils/navigation';
+import { AppRoute, routeToPath } from '../utils/navigation';
 
 interface FooterProps {
   onNavigate: (route: AppRoute) => void;
@@ -28,7 +28,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           {/* Col 1: Brand & Positioning */}
           <div className="col-span-2 space-y-4">
             <a
-              href="/"
+              href={routeToPath({ page: 'home' })}
               onClick={(e) => handleLinkClick(e, { page: 'home' })}
               className="flex items-center space-x-2.5 text-left group"
             >
@@ -86,7 +86,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             <ul className="space-y-2 text-xs">
               <li>
                 <a 
-                  href={`/category/${categoryToSlug('Bank Account')}`}
+                  href={routeToPath({ page: 'category', category: 'Bank Account' })}
                   onClick={(e) => handleLinkClick(e, { page: 'category', category: 'Bank Account' })}
                   className="hover:text-emerald-400 transition-colors block"
                 >
@@ -95,7 +95,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               </li>
               <li>
                 <a 
-                  href={`/category/${categoryToSlug('Crypto Account')}`}
+                  href={routeToPath({ page: 'category', category: 'Crypto Account' })}
                   onClick={(e) => handleLinkClick(e, { page: 'category', category: 'Crypto Account' })}
                   className="hover:text-emerald-400 transition-colors block"
                 >
@@ -104,7 +104,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               </li>
               <li>
                 <a 
-                  href={`/category/${categoryToSlug('Reviews Service')}`}
+                  href={routeToPath({ page: 'category', category: 'Reviews Service' })}
                   onClick={(e) => handleLinkClick(e, { page: 'category', category: 'Reviews Service' })}
                   className="hover:text-emerald-400 transition-colors block"
                 >
@@ -113,7 +113,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               </li>
               <li>
                 <a 
-                  href={`/category/${categoryToSlug('SMM Account')}`}
+                  href={routeToPath({ page: 'category', category: 'SMM Account' })}
                   onClick={(e) => handleLinkClick(e, { page: 'category', category: 'SMM Account' })}
                   className="hover:text-emerald-400 transition-colors block"
                 >
@@ -122,7 +122,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               </li>
               <li>
                 <a 
-                  href={`/category/${categoryToSlug('Email Service')}`}
+                  href={routeToPath({ page: 'category', category: 'Email Service' })}
                   onClick={(e) => handleLinkClick(e, { page: 'category', category: 'Email Service' })}
                   className="hover:text-emerald-400 transition-colors block"
                 >
@@ -131,7 +131,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               </li>
               <li>
                 <a 
-                  href="/shop"
+                  href={routeToPath({ page: 'shop' })}
                   onClick={(e) => handleLinkClick(e, { page: 'shop' })}
                   className="hover:text-emerald-400 transition-colors block font-semibold text-emerald-400/90"
                 >
@@ -140,7 +140,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
               </li>
               <li>
                 <a 
-                  href="/blog"
+                  href={routeToPath({ page: 'blog' })}
                   onClick={(e) => handleLinkClick(e, { page: 'blog' })}
                   className="hover:text-emerald-400 transition-colors block"
                 >

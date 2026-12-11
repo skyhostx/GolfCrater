@@ -17,7 +17,7 @@ import {
   Layers
 } from 'lucide-react';
 import { Product } from '../types';
-import { AppRoute, routeToPath, categoryToSlug } from '../utils/navigation';
+import { AppRoute, routeToPath } from '../utils/navigation';
 import { getProductLogoUrl } from '../data/productLogos';
 
 interface NavbarProps {
@@ -190,7 +190,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <span className="text-slate-400">Save 20% with code: <strong className="text-emerald-400 font-semibold">GOLF20</strong></span>
             <span className="text-slate-600">|</span>
             <a 
-              href="/track-order"
+              href={routeToPath({ page: 'track-order' })}
               onClick={(e) => handleLinkClick(e, { page: 'track-order' })}
               className="text-slate-300 hover:text-white transition-colors"
             >
@@ -206,7 +206,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <div className="flex items-center space-x-6 xl:space-x-8">
             <a 
               id="logo-brand-btn"
-              href="/"
+              href={routeToPath({ page: 'home' })}
               onClick={(e) => handleLinkClick(e, { page: 'home' })}
               className="flex items-center space-x-2.5 text-left group focus:outline-hidden"
               aria-label="GolfCrater Homepage"
@@ -266,7 +266,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   >
                     <a
                       id={`nav-cat-btn-${link.label.toLowerCase().replace(/\s+/g, '-')}`}
-                      href={`/category/${categoryToSlug(link.category!)}`}
+                      href={routeToPath({ page: 'category', category: link.category! })}
                       onClick={(e) => {
                         if (link.route) handleLinkClick(e, link.route);
                         setActiveDropdown(null);
@@ -297,7 +297,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         {/* Submenu Category Header */}
                         <div className="px-4 py-2 border-b border-slate-100 flex items-center justify-between">
                           <a
-                            href={`/category/${categoryToSlug(link.category!)}`}
+                            href={routeToPath({ page: 'category', category: link.category! })}
                             onClick={(e) => {
                               handleLinkClick(e, { page: 'category', category: link.category! });
                             }}
@@ -312,7 +312,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                             </div>
                           </a>
                           <a
-                            href={`/category/${categoryToSlug(link.category!)}`}
+                            href={routeToPath({ page: 'category', category: link.category! })}
                             onClick={(e) => {
                               handleLinkClick(e, { page: 'category', category: link.category! });
                             }}
@@ -329,7 +329,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                             <a
                               key={product.id}
                               id={`submenu-product-${product.id}`}
-                              href={`/product/${product.id}`}
+                              href={routeToPath({ page: 'product', productId: product.id })}
                               onClick={(e) => {
                                 handleLinkClick(e, { page: 'product', productId: product.id });
                               }}
@@ -376,7 +376,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                         {/* Submenu Footer Action */}
                         <div className="px-3 pt-2 pb-1 border-t border-slate-100">
                           <a
-                            href={`/category/${categoryToSlug(link.category!)}`}
+                            href={routeToPath({ page: 'category', category: link.category! })}
                             onClick={(e) => {
                               handleLinkClick(e, { page: 'category', category: link.category! });
                             }}
@@ -478,7 +478,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   {/* Category Accordion Header */}
                   <div className="flex items-center justify-between px-3 py-2 rounded-lg hover:bg-slate-50">
                     <a
-                      href={`/category/${categoryToSlug(link.category!)}`}
+                      href={routeToPath({ page: 'category', category: link.category! })}
                       onClick={(e) => {
                         handleLinkClick(e, { page: 'category', category: link.category! });
                       }}
@@ -510,7 +510,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       {catProducts.map((prod) => (
                         <a
                           key={prod.id}
-                          href={`/product/${prod.id}`}
+                          href={routeToPath({ page: 'product', productId: prod.id })}
                           onClick={(e) => {
                             handleLinkClick(e, { page: 'product', productId: prod.id });
                           }}
@@ -530,7 +530,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                       ))}
 
                       <a
-                        href={`/category/${categoryToSlug(link.category!)}`}
+                        href={routeToPath({ page: 'category', category: link.category! })}
                         onClick={(e) => {
                           handleLinkClick(e, { page: 'category', category: link.category! });
                         }}

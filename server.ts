@@ -1,11 +1,328 @@
+import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
 import path from 'path';
 import fs from 'fs';
+import nodemailer from 'nodemailer';
 import { PRODUCTS } from './src/data/products';
 import { BLOG_POSTS } from './src/data/blogPostsData';
 
 const PORT = 3000;
 const isProd = process.env.NODE_ENV === 'production';
+const NOTIFICATION_EMAIL = process.env.NOTIFICATION_EMAIL || 'onlinespay247@gmail.com';
+const SITE_NAME = 'GolfCrater';
+
+// Simple in-memory per-IP rate limiter for public notification endpoint
+const notifyRateLimitMap = new Map<string, { count: number; resetAt: number }>();
+const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
+const RATE_LIMIT_MAX_REQUESTS = 15;
+
+function checkNotifyRateLimit(ip: string): boolean {
+  const now = Date.now();
+  // Periodic cleanup if map grows large
+  if (notifyRateLimitMap.size > 1000) {
+    for (const [key, entry] of notifyRateLimitMap.entries()) {
+      if (now > entry.resetAt) notifyRateLimitMap.delete(key);
+    }
+  }
+  const existing = notifyRateLimitMap.get(ip);
+  if (!existing || now > existing.resetAt) {
+    notifyRateLimitMap.set(ip, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
+    return true;
+  }
+  if (existing.count >= RATE_LIMIT_MAX_REQUESTS) {
+    return false;
+  }
+  existing.count += 1;
+  return true;
+}
+
+function sanitizeLine(val: unknown, maxLen = 200): string {
+  if (typeof val !== 'string' && typeof val !== 'number') return '';
+  return String(val).replace(/[\r\n]+/g, ' ').trim().slice(0, maxLen);
+}
+
+function sanitizeText(val: unknown, maxLen = 3000): string {
+  if (typeof val !== 'string' && typeof val !== 'number') return '';
+  return String(val).replace(/\r\n/g, '\n').trim().slice(0, maxLen);
+}
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function isValidEmail(val: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(val) && val.length <= 254;
+}
+
+function sanitizeHttpUrl(val: unknown): string {
+  if (typeof val !== 'string') return 'https://golfcrater.com';
+  try {
+    const parsed = new URL(val);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return parsed.toString().slice(0, 500);
+    }
+  } catch {
+    // ignore invalid URL
+  }
+  return 'https://golfcrater.com';
+}
+
+interface NotifyOrderItem {
+  productName: string;
+  variantName: string;
+  category?: string;
+  quantity: number;
+  unitPrice: number;
+  lineTotal: number;
+  customRequirements?: string;
+}
+
+function buildEmailContent(body: Record<string, unknown>): {
+  subject: string;
+  text: string;
+  html: string;
+  replyTo?: string;
+} | null {
+  const type = sanitizeLine(body.type, 40);
+  const allowedTypes = new Set(['order', 'contact', 'contact_modal', 'newsletter']);
+  if (!allowedTypes.has(type)) {
+    return null;
+  }
+
+  const websiteName = sanitizeLine(body.websiteName, 100) || SITE_NAME;
+  const websiteUrl = sanitizeHttpUrl(body.websiteUrl);
+  const submittedAt = sanitizeLine(body.submittedAt, 80) || new Date().toUTCString();
+
+  if (type === 'order') {
+    const orderId = sanitizeLine(body.orderId, 60) || 'N/A';
+    const buyerEmail = sanitizeLine(body.buyerEmail, 254);
+    const contactHandle = sanitizeLine(body.contactHandle, 120) || 'Not provided';
+    const paymentMethod = sanitizeLine(body.paymentMethod, 80) || 'N/A';
+    const paymentDetails = sanitizeText(body.paymentDetails, 600) || 'N/A';
+    const paymentReference = sanitizeLine(body.paymentReference, 300) || 'N/A';
+    const deliveryEta = sanitizeLine(body.deliveryEta, 120) || '1 - 3 Hours';
+    const promoCode = sanitizeLine(body.promoCode, 60);
+    const subtotal = Number(body.subtotal) || 0;
+    const discount = Number(body.discount) || 0;
+    const total = Number(body.total) || 0;
+
+    const rawItems = Array.isArray(body.items) ? body.items.slice(0, 50) : [];
+    const items: NotifyOrderItem[] = rawItems.map((raw) => {
+      const it = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+      const qty = Math.max(1, Math.min(9999, Math.floor(Number(it.quantity) || 1)));
+      const unitPrice = Math.max(0, Number(it.unitPrice) || 0);
+      const lineTotal = Math.max(0, Number(it.lineTotal) || unitPrice * qty);
+      return {
+        productName: sanitizeLine(it.productName, 180) || 'Digital Service',
+        variantName: sanitizeLine(it.variantName, 180) || 'Standard',
+        category: sanitizeLine(it.category, 80),
+        quantity: qty,
+        unitPrice,
+        lineTotal,
+        customRequirements: sanitizeText(it.customRequirements, 500),
+      };
+    });
+
+    const totalQuantity = items.reduce((sum, it) => sum + it.quantity, 0);
+    const subject = `[${websiteName}] New Order #${orderId} - $${total}.00 USD (${totalQuantity} qty) via ${paymentMethod}`;
+
+    const textItems = items
+      .map(
+        (it, i) =>
+          `${i + 1}. ${it.productName} — ${it.variantName}` +
+          (it.category ? ` [${it.category}]` : '') +
+          `\n   Quantity: ${it.quantity} | Unit Price: $${it.unitPrice} | Line Total: $${it.lineTotal}` +
+          (it.customRequirements ? `\n   Custom Requirements: ${it.customRequirements}` : '')
+      )
+      .join('\n\n');
+
+    const text = [
+      `=====================================================`,
+      `NEW ORDER SUMMARY — ${websiteName.toUpperCase()}`,
+      `=====================================================`,
+      `Website Name     : ${websiteName}`,
+      `Website URL      : ${websiteUrl}`,
+      `Order ID         : #${orderId}`,
+      `Date & Time      : ${submittedAt}`,
+      `-----------------------------------------------------`,
+      `CUSTOMER DETAILS`,
+      `Buyer Email      : ${buyerEmail || 'N/A'}`,
+      `Telegram/WhatsApp: ${contactHandle}`,
+      `-----------------------------------------------------`,
+      `ORDER ITEMS (Total Quantity: ${totalQuantity})`,
+      textItems || 'No items listed',
+      `-----------------------------------------------------`,
+      `PAYMENT SUMMARY`,
+      `Payment Method   : ${paymentMethod}`,
+      `Payment Details  : ${paymentDetails}`,
+      `Reference / TxID : ${paymentReference}`,
+      `Subtotal         : $${subtotal}.00 USD`,
+      discount > 0 ? `Discount         : -$${discount}.00 USD${promoCode ? ` (Code: ${promoCode})` : ''}` : null,
+      `Grand Total      : $${total}.00 USD`,
+      `Delivery SLA     : ${deliveryEta}`,
+      `=====================================================`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    const htmlItemRows = items
+      .map(
+        (it, i) => `
+          <tr>
+            <td style="padding:10px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#0f172a;">
+              <strong>${i + 1}. ${escapeHtml(it.productName)}</strong><br/>
+              <span style="color:#475569;font-size:12px;">Variant: ${escapeHtml(it.variantName)}</span>
+              ${it.category ? `<br/><span style="color:#64748b;font-size:11px;">Category: ${escapeHtml(it.category)}</span>` : ''}
+              ${it.customRequirements ? `<br/><span style="color:#0f766e;font-size:11px;">Note: ${escapeHtml(it.customRequirements)}</span>` : ''}
+            </td>
+            <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:center;font-weight:700;font-size:13px;color:#0f172a;">${it.quantity}</td>
+            <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:right;font-size:13px;color:#334155;">$${it.unitPrice}</td>
+            <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;font-size:13px;color:#059669;">$${it.lineTotal}</td>
+          </tr>`
+      )
+      .join('');
+
+    const html = `
+      <div style="font-family:Arial,Helvetica,sans-serif;max-width:680px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+        <div style="background:#0f172a;color:#ffffff;padding:20px 24px;">
+          <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#34d399;font-weight:700;">${escapeHtml(websiteName)} — New Order Alert</div>
+          <h2 style="margin:6px 0 0;font-size:20px;">Order #${escapeHtml(orderId)} — $${total}.00 USD</h2>
+          <div style="margin-top:4px;font-size:12px;color:#cbd5e1;">${escapeHtml(submittedAt)} &bull; <a href="${escapeHtml(websiteUrl)}" style="color:#34d399;text-decoration:none;">${escapeHtml(websiteUrl)}</a></div>
+        </div>
+        <div style="padding:20px 24px;">
+          <h3 style="margin:0 0 10px;font-size:14px;color:#0f172a;text-transform:uppercase;letter-spacing:0.5px;">Customer &amp; Payment Information</h3>
+          <table style="width:100%;border-collapse:collapse;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:20px;">
+            <tr><td style="padding:8px 12px;font-size:12px;color:#64748b;width:36%;">Website Name</td><td style="padding:8px 12px;font-size:13px;font-weight:700;color:#0f172a;">${escapeHtml(websiteName)}</td></tr>
+            <tr><td style="padding:8px 12px;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">Buyer Email</td><td style="padding:8px 12px;font-size:13px;font-weight:700;color:#0f172a;border-top:1px solid #e2e8f0;">${escapeHtml(buyerEmail || 'N/A')}</td></tr>
+            <tr><td style="padding:8px 12px;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">Telegram / WhatsApp</td><td style="padding:8px 12px;font-size:13px;color:#0f172a;border-top:1px solid #e2e8f0;">${escapeHtml(contactHandle)}</td></tr>
+            <tr><td style="padding:8px 12px;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">Payment Method</td><td style="padding:8px 12px;font-size:13px;font-weight:700;color:#059669;border-top:1px solid #e2e8f0;">${escapeHtml(paymentMethod)}</td></tr>
+            <tr><td style="padding:8px 12px;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">Payment Details</td><td style="padding:8px 12px;font-size:12px;color:#0f172a;border-top:1px solid #e2e8f0;white-space:pre-line;">${escapeHtml(paymentDetails)}</td></tr>
+            <tr><td style="padding:8px 12px;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">Reference / TxID</td><td style="padding:8px 12px;font-size:12px;font-family:monospace;font-weight:700;color:#0f172a;border-top:1px solid #e2e8f0;word-break:break-all;">${escapeHtml(paymentReference)}</td></tr>
+            <tr><td style="padding:8px 12px;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">Total Quantity</td><td style="padding:8px 12px;font-size:13px;font-weight:700;color:#0f172a;border-top:1px solid #e2e8f0;">${totalQuantity} item(s)</td></tr>
+          </table>
+
+          <h3 style="margin:0 0 10px;font-size:14px;color:#0f172a;text-transform:uppercase;letter-spacing:0.5px;">Ordered Products</h3>
+          <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;">
+            <thead>
+              <tr style="background:#f1f5f9;">
+                <th style="padding:10px;text-align:left;font-size:12px;color:#475569;">Product &amp; Variant</th>
+                <th style="padding:10px;text-align:center;font-size:12px;color:#475569;">Qty</th>
+                <th style="padding:10px;text-align:right;font-size:12px;color:#475569;">Unit</th>
+                <th style="padding:10px;text-align:right;font-size:12px;color:#475569;">Total</th>
+              </tr>
+            </thead>
+            <tbody>${htmlItemRows}</tbody>
+          </table>
+
+          <div style="margin-top:16px;padding:14px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;text-align:right;">
+            <div style="font-size:12px;color:#065f46;">Subtotal: $${subtotal}.00 USD</div>
+            ${discount > 0 ? `<div style="font-size:12px;color:#047857;">Discount${promoCode ? ` (${escapeHtml(promoCode)})` : ''}: -$${discount}.00 USD</div>` : ''}
+            <div style="font-size:18px;font-weight:800;color:#064e3b;margin-top:4px;">Grand Total: $${total}.00 USD</div>
+          </div>
+        </div>
+      </div>`;
+
+    return {
+      subject,
+      text,
+      html,
+      replyTo: isValidEmail(buyerEmail) ? buyerEmail : undefined,
+    };
+  }
+
+  if (type === 'newsletter') {
+    const subscriberEmail = sanitizeLine(body.email, 254);
+    if (!isValidEmail(subscriberEmail)) return null;
+
+    const subject = `[${websiteName}] New Newsletter Subscriber: ${subscriberEmail}`;
+    const text = [
+      `NEW NEWSLETTER SUBSCRIPTION — ${websiteName}`,
+      `Website Name     : ${websiteName}`,
+      `Website URL      : ${websiteUrl}`,
+      `Subscriber Email : ${subscriberEmail}`,
+      `Submitted At     : ${submittedAt}`,
+    ].join('\n');
+
+    const html = `
+      <div style="font-family:Arial,Helvetica,sans-serif;max-width:600px;margin:0 auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+        <div style="background:#0f172a;color:#ffffff;padding:18px 22px;">
+          <div style="font-size:11px;text-transform:uppercase;color:#34d399;font-weight:700;">${escapeHtml(websiteName)} — Newsletter Form</div>
+          <h2 style="margin:6px 0 0;font-size:18px;">New Newsletter Subscriber</h2>
+        </div>
+        <div style="padding:20px 22px;font-size:13px;color:#0f172a;">
+          <p><strong>Website Name:</strong> ${escapeHtml(websiteName)}</p>
+          <p><strong>Website URL:</strong> <a href="${escapeHtml(websiteUrl)}">${escapeHtml(websiteUrl)}</a></p>
+          <p><strong>Subscriber Email:</strong> ${escapeHtml(subscriberEmail)}</p>
+          <p><strong>Submitted At:</strong> ${escapeHtml(submittedAt)}</p>
+        </div>
+      </div>`;
+
+    return { subject, text, html, replyTo: subscriberEmail };
+  }
+
+  // Contact page or Contact modal submission
+  const senderName = sanitizeLine(body.name, 120) || 'Not provided';
+  const senderEmail = sanitizeLine(body.email, 254);
+  const topic = sanitizeLine(body.subject, 160) || 'General Inquiry';
+  const orderId = sanitizeLine(body.orderId, 80);
+  const message = sanitizeText(body.message, 3000);
+  const formLabel = type === 'contact_modal' ? 'Quick Support Modal Form' : 'Contact Page Inquiry Form';
+
+  if (!message) return null;
+
+  const subject = `[${websiteName}] New Form Submission (${topic}) from ${senderName}`;
+  const text = [
+    `=====================================================`,
+    `NEW FORM SUBMISSION — ${websiteName.toUpperCase()}`,
+    `=====================================================`,
+    `Website Name : ${websiteName}`,
+    `Website URL  : ${websiteUrl}`,
+    `Form Source  : ${formLabel}`,
+    `Date & Time  : ${submittedAt}`,
+    `-----------------------------------------------------`,
+    `Full Name    : ${senderName}`,
+    `Email        : ${senderEmail || 'N/A'}`,
+    `Topic        : ${topic}`,
+    orderId ? `Order ID     : ${orderId}` : null,
+    `-----------------------------------------------------`,
+    `MESSAGE:`,
+    message,
+    `=====================================================`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  const html = `
+    <div style="font-family:Arial,Helvetica,sans-serif;max-width:640px;margin:0 auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
+      <div style="background:#0f172a;color:#ffffff;padding:20px 24px;">
+        <div style="font-size:11px;text-transform:uppercase;color:#34d399;font-weight:700;">${escapeHtml(websiteName)} — ${escapeHtml(formLabel)}</div>
+        <h2 style="margin:6px 0 0;font-size:18px;">${escapeHtml(topic)}</h2>
+        <div style="margin-top:4px;font-size:12px;color:#cbd5e1;">${escapeHtml(submittedAt)} &bull; ${escapeHtml(websiteUrl)}</div>
+      </div>
+      <div style="padding:20px 24px;">
+        <table style="width:100%;border-collapse:collapse;background:#f8fafc;border:1px solid #e2e8f0;margin-bottom:16px;">
+          <tr><td style="padding:8px 12px;font-size:12px;color:#64748b;width:32%;">Website Name</td><td style="padding:8px 12px;font-size:13px;font-weight:700;color:#0f172a;">${escapeHtml(websiteName)}</td></tr>
+          <tr><td style="padding:8px 12px;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">Sender Name</td><td style="padding:8px 12px;font-size:13px;font-weight:700;color:#0f172a;border-top:1px solid #e2e8f0;">${escapeHtml(senderName)}</td></tr>
+          <tr><td style="padding:8px 12px;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">Sender Email</td><td style="padding:8px 12px;font-size:13px;color:#0f172a;border-top:1px solid #e2e8f0;">${escapeHtml(senderEmail || 'N/A')}</td></tr>
+          <tr><td style="padding:8px 12px;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">Topic</td><td style="padding:8px 12px;font-size:13px;color:#0f172a;border-top:1px solid #e2e8f0;">${escapeHtml(topic)}</td></tr>
+          ${orderId ? `<tr><td style="padding:8px 12px;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">Order ID</td><td style="padding:8px 12px;font-size:13px;font-family:monospace;font-weight:700;color:#0f172a;border-top:1px solid #e2e8f0;">${escapeHtml(orderId)}</td></tr>` : ''}
+        </table>
+        <div style="padding:14px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;font-size:13px;line-height:1.6;color:#1e293b;white-space:pre-line;">${escapeHtml(message)}</div>
+      </div>
+    </div>`;
+
+  return {
+    subject,
+    text,
+    html,
+    replyTo: isValidEmail(senderEmail) ? senderEmail : undefined,
+  };
+}
 
 // List of all valid product IDs derived dynamically from products dataset
 const VALID_PRODUCT_IDS = new Set(PRODUCTS.map((p) => p.id));
@@ -68,6 +385,7 @@ async function startServer() {
 
   // Trust reverse proxies (Google Cloud Run / load balancers)
   app.set('trust proxy', true);
+  app.use(express.json({ limit: '50kb' }));
 
   // 1. Technical SEO Redirects (HTTP -> HTTPS, www -> non-www, canonical aliases)
   app.use((req: Request, res: Response, next: NextFunction) => {
@@ -107,6 +425,83 @@ async function startServer() {
   // API Healthcheck route
   app.get('/api/health', (req: Request, res: Response) => {
     res.json({ status: 'ok', time: new Date().toISOString() });
+  });
+
+  // Order & Form Submission Email Notification Endpoint
+  app.post('/api/notify', async (req: Request, res: Response) => {
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    if (!checkNotifyRateLimit(clientIp)) {
+      return res.status(429).json({ ok: false, error: 'Too many submissions. Please try again shortly.' });
+    }
+
+    const body = req.body && typeof req.body === 'object' ? (req.body as Record<string, unknown>) : null;
+    if (!body) {
+      return res.status(400).json({ ok: false, error: 'Invalid request payload.' });
+    }
+
+    const emailContent = buildEmailContent(body);
+    if (!emailContent) {
+      return res.status(400).json({ ok: false, error: 'Invalid or incomplete submission data.' });
+    }
+
+    // 1. Primary: Direct SMTP via Nodemailer when credentials are configured in environment
+    if (process.env.SMTP_USER && process.env.SMTP_PASS) {
+      try {
+        const smtpPort = Number(process.env.SMTP_PORT || 465);
+        const transporter = nodemailer.createTransport({
+          host: process.env.SMTP_HOST || 'smtp.gmail.com',
+          port: smtpPort,
+          secure: smtpPort === 465,
+          auth: {
+            user: process.env.SMTP_USER,
+            pass: process.env.SMTP_PASS,
+          },
+        });
+
+        await transporter.sendMail({
+          from: process.env.SMTP_FROM || `"${SITE_NAME} Notifications" <${process.env.SMTP_USER}>`,
+          to: NOTIFICATION_EMAIL,
+          replyTo: emailContent.replyTo,
+          subject: emailContent.subject,
+          text: emailContent.text,
+          html: emailContent.html,
+        });
+
+        return res.json({ ok: true, deliveredByServer: true, provider: 'smtp' });
+      } catch (err) {
+        console.error('SMTP email delivery failed:', err instanceof Error ? err.message : 'Unknown error');
+      }
+    }
+
+    // 2. Secondary: Resend API when RESEND_API_KEY is configured in environment
+    if (process.env.RESEND_API_KEY) {
+      try {
+        const resendResp = await fetch('https://api.resend.com/emails', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            from: process.env.SMTP_FROM || `${SITE_NAME} <onboarding@resend.dev>`,
+            to: [NOTIFICATION_EMAIL],
+            reply_to: emailContent.replyTo,
+            subject: emailContent.subject,
+            text: emailContent.text,
+            html: emailContent.html,
+          }),
+        });
+
+        if (resendResp.ok) {
+          return res.json({ ok: true, deliveredByServer: true, provider: 'resend' });
+        }
+      } catch (err) {
+        console.error('Resend email delivery failed:', err instanceof Error ? err.message : 'Unknown error');
+      }
+    }
+
+    // 3. No server-side SMTP/Resend credentials configured yet -> instruct client to use browser FormSubmit delivery
+    return res.json({ ok: true, deliveredByServer: false, fallbackRequired: true });
   });
 
   // Exact robots.txt endpoint
