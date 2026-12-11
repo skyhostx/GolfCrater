@@ -1,44 +1,70 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, lazy, Suspense } from 'react';
 import { PRODUCTS } from './data/products';
 import { Product, ProductVariant, CartItem, Order } from './types';
-import { AppRoute, getCurrentRoute, pathToRoute, routeToPath } from './utils/navigation';
+import { AppRoute, getCurrentRoute, routeToPath } from './utils/navigation';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { HomePage } from './pages/HomePage';
 import { ProductPage } from './pages/ProductPage';
 import { CategoryPage } from './pages/CategoryPage';
 import { ShopPage } from './pages/ShopPage';
-import { ContactPage } from './pages/ContactPage';
-import { OrderTrackingPage } from './pages/OrderTrackingPage';
-import { NotFoundPage } from './pages/NotFoundPage';
-import { AboutPage } from './pages/AboutPage';
-import { ServicesPage } from './pages/ServicesPage';
-import { PricingPage } from './pages/PricingPage';
-import { BlogPage } from './pages/BlogPage';
-import { BlogPostPage } from './pages/BlogPostPage';
-import { BLOG_POSTS } from './data/blogPostsData';
-import { FaqPage } from './pages/FaqPage';
 import { SEO } from './components/SEO';
 import { getCategorySeo, getProductSeo, getSiteStructuredData } from './utils/seoData';
-import { CartDrawer } from './components/CartDrawer';
-import { CheckoutModal } from './components/CheckoutModal';
-import { SearchModal } from './components/SearchModal';
 import { FloatingContactWidget } from './components/FloatingContactWidget';
+import { CustomCursor } from './components/CustomCursor';
 import { Check } from 'lucide-react';
 
+// Lazy-loaded secondary pages & heavy modals to keep initial load ultra-fast
+const loadAboutPage = () => import('./pages/AboutPage');
+const loadServicesPage = () => import('./pages/ServicesPage');
+const loadPricingPage = () => import('./pages/PricingPage');
+const loadFaqPage = () => import('./pages/FaqPage');
+const loadContactPage = () => import('./pages/ContactPage');
+const loadOrderTrackingPage = () => import('./pages/OrderTrackingPage');
+const loadBlogPage = () => import('./pages/BlogPage');
+const loadBlogPostRoute = () => import('./pages/BlogPostRoute');
+const loadNotFoundPage = () => import('./pages/NotFoundPage');
+const loadCartDrawer = () => import('./components/CartDrawer');
+const loadCheckoutModal = () => import('./components/CheckoutModal');
+const loadSearchModal = () => import('./components/SearchModal');
+
+const AboutPage = lazy(() => loadAboutPage().then((m) => ({ default: m.AboutPage })));
+const ServicesPage = lazy(() => loadServicesPage().then((m) => ({ default: m.ServicesPage })));
+const PricingPage = lazy(() => loadPricingPage().then((m) => ({ default: m.PricingPage })));
+const FaqPage = lazy(() => loadFaqPage().then((m) => ({ default: m.FaqPage })));
+const ContactPage = lazy(() => loadContactPage().then((m) => ({ default: m.ContactPage })));
+const OrderTrackingPage = lazy(() =>
+  loadOrderTrackingPage().then((m) => ({ default: m.OrderTrackingPage }))
+);
+const BlogPage = lazy(() => loadBlogPage().then((m) => ({ default: m.BlogPage })));
+const BlogPostRoute = lazy(() => loadBlogPostRoute().then((m) => ({ default: m.BlogPostRoute })));
+const NotFoundPage = lazy(() => loadNotFoundPage().then((m) => ({ default: m.NotFoundPage })));
+const CartDrawer = lazy(() => loadCartDrawer().then((m) => ({ default: m.CartDrawer })));
+const CheckoutModal = lazy(() => loadCheckoutModal().then((m) => ({ default: m.CheckoutModal })));
+const SearchModal = lazy(() => loadSearchModal().then((m) => ({ default: m.SearchModal })));
+
+function prefetchPathChunk(pathname: string) {
+  const p = pathname.toLowerCase();
+  if (p.startsWith('/contact')) void loadContactPage();
+  else if (p.startsWith('/about')) void loadAboutPage();
+  else if (p.startsWith('/services')) void loadServicesPage();
+  else if (p.startsWith('/pricing')) void loadPricingPage();
+  else if (p.startsWith('/faq')) void loadFaqPage();
+  else if (p.startsWith('/track-order')) void loadOrderTrackingPage();
+  else if (p === '/blog') void loadBlogPage();
+  else if (p.startsWith('/blog/')) void loadBlogPostRoute();
+}
+
 export default function App() {
-  // Navigation Route State
-  // Navigation Route State with Clean Path URL detection
-  const [currentRoute, setCurrentRoute] = useState<AppRoute>(() => {
-    return getCurrentRoute();
-  });
+  const [currentRoute, setCurrentRoute] = useState<AppRoute>(() => getCurrentRoute());
+  const [routeKey, setRouteKey] = useState<number>(0);
 
   // Modal and Drawer states
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
   const [checkoutModalOpen, setCheckoutModalOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
 
-  // Cart & Checkout management with localStorage fallback
+  // Cart & Orders state persisted in localStorage
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
       const saved = localStorage.getItem('golfcrater_cart');
@@ -59,18 +85,72 @@ export default function App() {
 
   const [checkoutDiscount, setCheckoutDiscount] = useState<number>(0);
   const [appliedPromoCode, setAppliedPromoCode] = useState<string>('');
-
-  // Toast message
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  const showToast = (msg: string) => {
+  const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
-  };
+    setTimeout(() => setToastMessage(null), 2600);
+  }, []);
 
-  // Synchronize Browser Back/Forward navigation and clean URL normalization
+  // Warm-prefetch lazy modules on hover and during browser idle so every click opens with 0ms wait
   useEffect(() => {
-    // If user arrived with a hash fragment or GitHub Pages search redirect, normalize to clean path
+    const handlePointerOver = (e: PointerEvent) => {
+      if (!(e.target instanceof Element)) return;
+      const anchor = e.target.closest('a[href]');
+      if (anchor) {
+        const href = anchor.getAttribute('href');
+        if (href && href.startsWith('/')) {
+          prefetchPathChunk(href);
+        }
+      }
+      const cartBtn = e.target.closest('#cart-header-trigger');
+      if (cartBtn) {
+        void loadCartDrawer();
+        void loadCheckoutModal();
+      }
+      const searchBtn = e.target.closest('#search-header-trigger');
+      if (searchBtn) {
+        void loadSearchModal();
+      }
+    };
+
+    document.addEventListener('pointerover', handlePointerOver, { passive: true });
+
+    const warmAll = () => {
+      void loadCartDrawer();
+      void loadSearchModal();
+      void loadContactPage();
+      void loadOrderTrackingPage();
+      void loadPricingPage();
+      void loadServicesPage();
+      void loadAboutPage();
+      void loadFaqPage();
+      void loadCheckoutModal();
+    };
+
+    let idleHandle: number | undefined;
+    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+
+    if ('requestIdleCallback' in window) {
+      idleHandle = (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback(
+        warmAll,
+        { timeout: 1500 }
+      );
+    } else {
+      timeoutHandle = setTimeout(warmAll, 700);
+    }
+
+    return () => {
+      document.removeEventListener('pointerover', handlePointerOver);
+      if (idleHandle && 'cancelIdleCallback' in window) {
+        (window as Window & { cancelIdleCallback: (id: number) => void }).cancelIdleCallback(idleHandle);
+      }
+      if (timeoutHandle) clearTimeout(timeoutHandle);
+    };
+  }, []);
+
+  // Browser Back/Forward synchronization
+  useEffect(() => {
     if (window.location.hash || (window.location.search && window.location.search.startsWith('?/'))) {
       const normalizedRoute = getCurrentRoute();
       const cleanPath = routeToPath(normalizedRoute);
@@ -81,7 +161,8 @@ export default function App() {
     const handleLocationChange = () => {
       const newRoute = getCurrentRoute();
       setCurrentRoute(newRoute);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      setRouteKey((k) => k + 1);
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     };
 
     window.addEventListener('popstate', handleLocationChange);
@@ -92,19 +173,16 @@ export default function App() {
     };
   }, []);
 
-  // Full-page navigation handler so clicking any page link or logo reloads the entire website
-  const navigateTo = (route: AppRoute) => {
+  // Ultra-fast instant SPA navigation with clean URL updates and fresh route mount
+  const navigateTo = useCallback((route: AppRoute) => {
     const newPath = routeToPath(route);
-    if (
-      window.location.pathname === newPath &&
-      !window.location.search &&
-      !window.location.hash
-    ) {
-      window.location.reload();
-    } else {
-      window.location.assign(newPath);
+    if (window.location.pathname !== newPath || window.location.search || window.location.hash) {
+      window.history.pushState(null, '', newPath);
     }
-  };
+    setCurrentRoute(route);
+    setRouteKey((k) => k + 1);
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, []);
 
   useEffect(() => {
     try {
@@ -123,34 +201,43 @@ export default function App() {
   }, [orders]);
 
   // Cart actions
-  const handleAddToCart = (product: Product, variant: ProductVariant, customReq?: string) => {
-    setCart((prev) => {
-      const existingIdx = prev.findIndex(
-        (it) => it.productId === product.id && it.variant.id === variant.id
-      );
-      if (existingIdx > -1) {
-        const next = [...prev];
-        next[existingIdx].quantity += 1;
-        if (customReq) next[existingIdx].customRequirements = customReq;
-        return next;
-      }
-      return [
-        ...prev,
-        {
-          productId: product.id,
-          productName: product.name,
-          productImage: product.image,
-          category: product.category,
-          variant,
-          quantity: 1,
-          customRequirements: customReq,
-        },
-      ];
-    });
-    showToast(`Added ${product.name} (${variant.name}) to cart!`);
-  };
+  const handleAddToCart = useCallback(
+    (product: Product, variant: ProductVariant, customReq?: string) => {
+      void loadCartDrawer();
+      void loadCheckoutModal();
+      setCart((prev) => {
+        const existingIdx = prev.findIndex(
+          (it) => it.productId === product.id && it.variant.id === variant.id
+        );
+        if (existingIdx > -1) {
+          const next = [...prev];
+          next[existingIdx] = {
+            ...next[existingIdx],
+            quantity: next[existingIdx].quantity + 1,
+            customRequirements: customReq || next[existingIdx].customRequirements,
+          };
+          return next;
+        }
+        return [
+          ...prev,
+          {
+            productId: product.id,
+            productName: product.name,
+            productImage: product.image,
+            category: product.category,
+            variant,
+            quantity: 1,
+            customRequirements: customReq,
+          },
+        ];
+      });
+      showToast(`Added ${product.name} (${variant.name}) to cart!`);
+    },
+    [showToast]
+  );
 
-  const handleBuyNow = (product: Product, variant: ProductVariant, customReq?: string) => {
+  const handleBuyNow = useCallback((product: Product, variant: ProductVariant, customReq?: string) => {
+    void loadCheckoutModal();
     setCart((prev) => {
       const existingIdx = prev.findIndex(
         (it) => it.productId === product.id && it.variant.id === variant.id
@@ -172,57 +259,66 @@ export default function App() {
       ];
     });
     setCheckoutModalOpen(true);
-  };
+  }, []);
 
-  const handleUpdateCartQuantity = (index: number, quantity: number) => {
-    if (quantity <= 0) {
-      handleRemoveCartItem(index);
-      return;
-    }
-    setCart((prev) => {
-      const next = [...prev];
-      next[index].quantity = quantity;
-      return next;
-    });
-  };
+  const handleUpdateCartQuantity = useCallback(
+    (index: number, quantity: number) => {
+      if (quantity <= 0) {
+        setCart((prev) => prev.filter((_, i) => i !== index));
+        showToast('Item removed from cart.');
+        return;
+      }
+      setCart((prev) => {
+        const next = [...prev];
+        next[index] = { ...next[index], quantity };
+        return next;
+      });
+    },
+    [showToast]
+  );
 
-  const handleRemoveCartItem = (index: number) => {
-    setCart((prev) => prev.filter((_, i) => i !== index));
-    showToast('Item removed from cart.');
-  };
+  const handleRemoveCartItem = useCallback(
+    (index: number) => {
+      setCart((prev) => prev.filter((_, i) => i !== index));
+      showToast('Item removed from cart.');
+    },
+    [showToast]
+  );
 
-  const handleClearCart = () => {
+  const handleClearCart = useCallback(() => {
     setCart([]);
     showToast('Cart cleared.');
-  };
+  }, [showToast]);
 
-  const handleProceedToCheckout = (discountAmount: number, discountCode: string) => {
+  const handleProceedToCheckout = useCallback((discountAmount: number, discountCode: string) => {
     setCheckoutDiscount(discountAmount);
     setAppliedPromoCode(discountCode);
     setCartDrawerOpen(false);
     setCheckoutModalOpen(true);
-  };
+  }, []);
 
-  const handleOrderCompleted = (newOrder: Order) => {
-    setOrders((prev) => {
-      const next = [newOrder, ...prev];
+  const handleOrderCompleted = useCallback(
+    (newOrder: Order) => {
+      setOrders((prev) => {
+        const next = [newOrder, ...prev];
+        try {
+          localStorage.setItem('golfcrater_orders', JSON.stringify(next));
+        } catch (e) {
+          console.error(e);
+        }
+        return next;
+      });
+      setCart([]);
       try {
-        localStorage.setItem('golfcrater_orders', JSON.stringify(next));
+        localStorage.setItem('golfcrater_cart', JSON.stringify([]));
       } catch (e) {
         console.error(e);
       }
-      return next;
-    });
-    setCart([]); // Clear cart after successful payment
-    try {
-      localStorage.setItem('golfcrater_cart', JSON.stringify([]));
-    } catch (e) {
-      console.error(e);
-    }
-    showToast(`Order ${newOrder.id} placed successfully!`);
-  };
+      showToast(`Order ${newOrder.id} placed successfully!`);
+    },
+    [showToast]
+  );
 
-  // Render the active page component with exact SEO metadata
   const renderCurrentPage = () => {
     switch (currentRoute.page) {
       case 'shop':
@@ -284,8 +380,12 @@ export default function App() {
               title={prodSeo.title}
               description={prodSeo.description}
               canonicalUrl={prodSeo.canonicalUrl}
-              ogType={prodSeo.ogType}
-              breadcrumbs={prodSeo.breadcrumbs}
+              ogType="product"
+              breadcrumbs={[
+                { name: 'Home', url: '/' },
+                { name: foundProduct.category, url: routeToPath({ page: 'category', category: foundProduct.category }) },
+                { name: foundProduct.name, url: prodSeo.canonicalUrl },
+              ]}
               jsonLd={prodSeo.jsonLd}
             />
             <ProductPage
@@ -310,25 +410,16 @@ export default function App() {
       case 'blog':
         return <BlogPage onNavigate={navigateTo} />;
 
-      case 'blog-post': {
-        const post = BLOG_POSTS.find((p) => p.slug === currentRoute.postSlug);
-        if (!post) {
-          return <NotFoundPage onNavigate={navigateTo} />;
-        }
-        const relatedProduct = PRODUCTS.find(
-          (p) => p.id === post.productId || p.slug === post.productId
-        );
+      case 'blog-post':
         return (
-          <BlogPostPage
-            post={post}
-            relatedProduct={relatedProduct}
-            allPosts={BLOG_POSTS}
+          <BlogPostRoute
+            postSlug={currentRoute.postSlug}
+            products={PRODUCTS}
             onNavigate={navigateTo}
             onAddToCart={handleAddToCart}
             onBuyNow={handleBuyNow}
           />
         );
-      }
 
       case 'faq':
         return <FaqPage onNavigate={navigateTo} />;
@@ -392,10 +483,21 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-white text-slate-900 flex flex-col font-sans">
-      
+      {/* Sleek Adaptive Custom Cursor */}
+      <CustomCursor />
+
+      {/* Instant Route Progress Indicator */}
+      {routeKey > 0 && (
+        <div
+          key={`progress-${routeKey}`}
+          aria-hidden="true"
+          className="fixed top-0 inset-x-0 h-[2.5px] bg-gradient-to-r from-emerald-500 via-teal-400 to-emerald-600 z-50 pointer-events-none route-progress-bar"
+        />
+      )}
+
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 left-6 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-xl flex items-center space-x-2 border border-slate-800 animate-in fade-in slide-in-from-bottom-2">
+        <div className="fixed bottom-6 left-6 z-50 bg-[#0B1120] text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-xl flex items-center space-x-2.5 border border-slate-800">
           <Check className="w-4 h-4 text-emerald-400" />
           <span>{toastMessage}</span>
         </div>
@@ -415,8 +517,10 @@ export default function App() {
       />
 
       {/* Main Page Content Body */}
-      <main className="flex-1">
-        {renderCurrentPage()}
+      <main key={routeKey} className="flex-1">
+        <Suspense fallback={<div className="min-h-[60vh] bg-white" />}>
+          {renderCurrentPage()}
+        </Suspense>
       </main>
 
       {/* Footer */}
@@ -424,42 +528,47 @@ export default function App() {
 
       {/* Slide-out Cart Drawer */}
       {cartDrawerOpen && (
-        <CartDrawer
-          isOpen={cartDrawerOpen}
-          onClose={() => setCartDrawerOpen(false)}
-          items={cart}
-          onUpdateQuantity={handleUpdateCartQuantity}
-          onRemoveItem={handleRemoveCartItem}
-          onClearCart={handleClearCart}
-          onProceedToCheckout={handleProceedToCheckout}
-        />
+        <Suspense fallback={null}>
+          <CartDrawer
+            isOpen={cartDrawerOpen}
+            onClose={() => setCartDrawerOpen(false)}
+            items={cart}
+            onUpdateQuantity={handleUpdateCartQuantity}
+            onRemoveItem={handleRemoveCartItem}
+            onClearCart={handleClearCart}
+            onProceedToCheckout={handleProceedToCheckout}
+          />
+        </Suspense>
       )}
 
       {/* Integrated Secure Payment Gateway Checkout Modal */}
       {checkoutModalOpen && (
-        <CheckoutModal
-          isOpen={checkoutModalOpen}
-          onClose={() => setCheckoutModalOpen(false)}
-          items={cart}
-          discount={checkoutDiscount}
-          discountCode={appliedPromoCode}
-          onOrderComplete={handleOrderCompleted}
-        />
+        <Suspense fallback={null}>
+          <CheckoutModal
+            isOpen={checkoutModalOpen}
+            onClose={() => setCheckoutModalOpen(false)}
+            items={cart}
+            discount={checkoutDiscount}
+            discountCode={appliedPromoCode}
+            onOrderComplete={handleOrderCompleted}
+          />
+        </Suspense>
       )}
 
       {/* Search Modal */}
       {searchModalOpen && (
-        <SearchModal
-          isOpen={searchModalOpen}
-          onClose={() => setSearchModalOpen(false)}
-          products={PRODUCTS}
-          onSelectProduct={(p) => {
-            setSearchModalOpen(false);
-            navigateTo({ page: 'product', productId: p.id });
-          }}
-        />
+        <Suspense fallback={null}>
+          <SearchModal
+            isOpen={searchModalOpen}
+            onClose={() => setSearchModalOpen(false)}
+            products={PRODUCTS}
+            onSelectProduct={(p) => {
+              setSearchModalOpen(false);
+              navigateTo({ page: 'product', productId: p.id });
+            }}
+          />
+        </Suspense>
       )}
-
     </div>
   );
 }

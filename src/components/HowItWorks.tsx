@@ -1,5 +1,5 @@
 import React from 'react';
-import { MousePointerClick, CreditCard, Inbox, ArrowRight } from 'lucide-react';
+import { ArrowRight, PackageCheck, CreditCard, Send } from 'lucide-react';
 
 interface HowItWorksProps {
   onExploreClick: () => void;
@@ -8,98 +8,72 @@ interface HowItWorksProps {
 export const HowItWorks: React.FC<HowItWorksProps> = ({ onExploreClick }) => {
   const steps = [
     {
-      number: '01',
-      title: 'Choose',
-      subtitle: 'Browse & Select',
-      description: 'Browse our digital services and select what you need. Compare package tiers, pricing, and specific regional features.',
-      icon: MousePointerClick,
-      color: 'bg-emerald-50 text-emerald-600 border-emerald-200',
+      num: '01',
+      icon: PackageCheck,
+      title: 'Pick your package',
+      description:
+        'Select the account tier, region, or review volume you need and leave any setup notes before checkout.',
     },
     {
-      number: '02',
-      title: 'Pay',
-      subtitle: 'Secure Gateway Checkout',
-      description: 'Complete your order through our secure checkout using Credit/Debit cards, Crypto (USDT, BTC, ETH), PayPal, or Wise.',
+      num: '02',
       icon: CreditCard,
-      color: 'bg-blue-50 text-blue-600 border-blue-200',
+      title: 'Pay securely',
+      description:
+        'Complete checkout via Crypto (BSC, TRX, ETH, SOL, BTC, LTC, DOGE), Skrill, or SWIFT/ACH bank wire.',
     },
     {
-      number: '03',
-      title: 'Receive',
-      subtitle: 'Instant & Drip Handover',
-      description: 'Get your eligible digital product or service according to the stated delivery method with live tracking and 24/7 assistance.',
-      icon: Inbox,
-      color: 'bg-amber-50 text-amber-600 border-amber-200',
+      num: '03',
+      icon: Send,
+      title: 'Receive verified handover',
+      description:
+        'We run final checks and send full login & recovery details to your email or directly on WhatsApp.',
     },
   ];
 
   return (
-    <section id="how-it-works" className="py-16 sm:py-20 bg-slate-50/60 border-b border-slate-200/80">
+    <section id="how-it-works" className="py-16 sm:py-24 bg-white border-b border-slate-200/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        {/* Section Header */}
-        <div className="text-center max-w-2xl mx-auto mb-14">
-          <span className="text-xs font-bold uppercase tracking-widest text-emerald-700 bg-emerald-100/70 px-3 py-1 rounded-full border border-emerald-200">
-            Fulfillment Workflow
-          </span>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight mt-3">
-            Buy in 3 Easy Steps
-          </h2>
-          <p className="text-slate-600 text-sm sm:text-base mt-2">
-            A frictionless, transparent procurement process engineered for immediate results.
-          </p>
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
+          <div className="space-y-2 max-w-xl">
+            <span className="text-xs font-bold uppercase tracking-wider text-emerald-600">
+              How it works
+            </span>
+            <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+              Three steps from checkout to delivery
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onExploreClick}
+            className="inline-flex items-center space-x-1.5 text-sm font-bold text-emerald-600 hover:text-emerald-700 cursor-pointer self-start md:self-auto"
+          >
+            <span>Browse catalog</span>
+            <ArrowRight className="w-4 h-4" />
+          </button>
         </div>
 
-        {/* 3 Steps Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 relative">
-          {steps.map((step, idx) => {
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {steps.map((step) => {
             const Icon = step.icon;
             return (
-              <div 
-                key={step.number}
-                className="bg-white rounded-2xl p-7 sm:p-8 border border-slate-200/90 shadow-2xs hover:shadow-md transition-all relative flex flex-col justify-between"
+              <div
+                key={step.num}
+                className="bg-slate-50/70 rounded-2xl border border-slate-200/80 p-7 space-y-4 hover:bg-white hover:shadow-lg hover:shadow-slate-900/5 transition-all"
               >
-                <div>
-                  <div className="flex items-center justify-between mb-6">
-                    <span className="text-2xl font-black tracking-tight text-slate-300 font-mono">
-                      {step.number}
-                    </span>
-                    <div className={`w-12 h-12 rounded-xl border flex items-center justify-center ${step.color}`}>
-                      <Icon className="w-6 h-6" />
-                    </div>
+                <div className="flex items-center justify-between">
+                  <div className="w-11 h-11 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shadow-emerald-600/20">
+                    <Icon className="w-5 h-5" />
                   </div>
-
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-1">
-                    {step.subtitle}
+                  <span className="font-mono text-xs font-bold text-slate-400">
+                    STEP {step.num}
                   </span>
-                  <h3 className="text-xl font-bold text-slate-900 mb-2.5">
-                    {step.title}
-                  </h3>
-                  <p className="text-slate-600 text-xs sm:text-sm leading-relaxed">
-                    {step.description}
-                  </p>
                 </div>
-
-                <div className="mt-6 pt-4 border-t border-slate-100 text-xs text-slate-500 flex items-center space-x-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-                  <span>Automated Delivery Tracker Included</span>
-                </div>
+                <h3 className="font-display text-lg font-bold text-slate-900">{step.title}</h3>
+                <p className="text-sm text-slate-600 leading-relaxed">{step.description}</p>
               </div>
             );
           })}
         </div>
-
-        {/* Bottom CTA */}
-        <div className="mt-12 text-center">
-          <button
-            onClick={onExploreClick}
-            className="inline-flex items-center space-x-2 px-6 py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs transition-colors cursor-pointer shadow-xs"
-          >
-            <span>Start Shopping Now</span>
-            <ArrowRight className="w-4 h-4 text-emerald-400" />
-          </button>
-        </div>
-
       </div>
     </section>
   );

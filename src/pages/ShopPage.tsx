@@ -24,9 +24,17 @@ export const ShopPage: React.FC<ShopPageProps> = ({
   const [sortBy, setSortBy] = useState<'featured' | 'price-low' | 'price-high' | 'rating'>('featured');
   const [currentPage, setCurrentPage] = useState<number>(1);
 
-  const categories = ['All', 'Account', 'Bank Account', 'Crypto Account', 'Reviews Service', 'SMM Account', 'Email Service', 'Other'];
+  const categories = [
+    'All',
+    'Account',
+    'Bank Account',
+    'Crypto Account',
+    'Reviews Service',
+    'SMM Account',
+    'Email Service',
+    'Other',
+  ];
 
-  // Reset to first page when category, search, or sort criterion changes
   useEffect(() => {
     setCurrentPage(1);
   }, [selectedCategory, searchQuery, sortBy]);
@@ -40,254 +48,219 @@ export const ShopPage: React.FC<ShopPageProps> = ({
   };
 
   const filteredProducts = useMemo(() => {
-    return products.filter((p) => {
-      // Category filter
-      if (selectedCategory !== 'All') {
-        if (selectedCategory === 'Reviews Service') {
-          if (p.category !== 'Reviews' && (p.category as string) !== 'Reviews Service') return false;
-        } else if (p.category !== selectedCategory) {
-          return false;
+    return products
+      .filter((p) => {
+        if (selectedCategory !== 'All') {
+          if (selectedCategory === 'Reviews Service') {
+            if ((p.category as string) !== 'Reviews' && (p.category as string) !== 'Reviews Service') {
+              return false;
+            }
+          } else if (p.category !== selectedCategory) {
+            return false;
+          }
         }
-      }
-      // Search query
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchesName = p.name.toLowerCase().includes(q);
-        const matchesDesc = p.shortDescription.toLowerCase().includes(q);
-        const matchesCategory = p.category.toLowerCase().includes(q);
-        const matchesTag = p.tags.some((t) => t.toLowerCase().includes(q));
-        if (!matchesName && !matchesDesc && !matchesCategory && !matchesTag) {
-          return false;
+
+        if (searchQuery.trim()) {
+          const q = searchQuery.toLowerCase();
+          const matchName = p.name.toLowerCase().includes(q);
+          const matchDesc = p.shortDescription.toLowerCase().includes(q);
+          const matchCat = p.category.toLowerCase().includes(q);
+          if (!matchName && !matchDesc && !matchCat) return false;
         }
-      }
-      return true;
-    }).sort((a, b) => {
-      if (sortBy === 'price-low') {
-        const diff = getProductPrice(a) - getProductPrice(b);
-        if (diff !== 0) return diff;
+        return true;
+      })
+      .sort((a, b) => {
+        if (sortBy === 'price-low') {
+          const diff = getProductPrice(a) - getProductPrice(b);
+          if (diff !== 0) return diff;
+          return b.reviewCount - a.reviewCount;
+        }
+        if (sortBy === 'price-high') {
+          const diff = getProductPrice(b) - getProductPrice(a);
+          if (diff !== 0) return diff;
+          return b.reviewCount - a.reviewCount;
+        }
+        if (sortBy === 'rating') {
+          const diff = b.rating - a.rating;
+          if (diff !== 0) return diff;
+          return b.reviewCount - a.reviewCount;
+        }
         return b.reviewCount - a.reviewCount;
-      }
-      if (sortBy === 'price-high') {
-        const diff = getProductPrice(b) - getProductPrice(a);
-        if (diff !== 0) return diff;
-        return b.reviewCount - a.reviewCount;
-      }
-      if (sortBy === 'rating') {
-        const diff = b.rating - a.rating;
-        if (diff !== 0) return diff;
-        return b.reviewCount - a.reviewCount;
-      }
-      return b.reviewCount - a.reviewCount;
-    });
+      });
   }, [products, selectedCategory, searchQuery, sortBy]);
 
-  const totalProducts = filteredProducts.length;
-  const totalPages = Math.ceil(totalProducts / PRODUCTS_PER_PAGE) || 1;
-  const validCurrentPage = Math.min(Math.max(1, currentPage), totalPages);
-  const startIndex = (validCurrentPage - 1) * PRODUCTS_PER_PAGE;
-  const paginatedProducts = filteredProducts.slice(startIndex, startIndex + PRODUCTS_PER_PAGE);
+  const totalPages = Math.max(1, Math.ceil(filteredProducts.length / PRODUCTS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIdx = (safePage - 1) * PRODUCTS_PER_PAGE;
+  const paginatedProducts = filteredProducts.slice(startIdx, startIdx + PRODUCTS_PER_PAGE);
 
   const handlePageChange = (page: number) => {
     setCurrentPage(page);
-    const gridElem = document.getElementById('shop-grid-section');
-    if (gridElem) {
-      gridElem.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    } else {
-      window.scrollTo({ top: 260, behavior: 'smooth' });
-    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   return (
-    <div className="bg-slate-50/50 min-h-screen pb-20 animate-in fade-in duration-200">
-      {/* Breadcrumbs bar */}
-      <div className="bg-white border-b border-slate-200/80 sticky top-14 z-30 shadow-xs">
+    <div className="bg-slate-50 min-h-screen pb-20">
+      {/* Breadcrumbs */}
+      <div className="bg-white border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between">
-          <nav className="flex items-center space-x-2 text-xs font-semibold text-slate-500">
+          <nav className="flex items-center space-x-2 text-xs text-slate-500 font-medium">
             <button
+              type="button"
               onClick={() => onNavigate({ page: 'home' })}
               className="hover:text-emerald-600 transition-colors cursor-pointer"
             >
               Home
             </button>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-            <span className="text-slate-900 font-bold">Shop Digital Services</span>
+            <span className="text-slate-900 font-semibold">Shop</span>
           </nav>
 
-          <span className="text-xs font-semibold text-slate-500">
-            Showing {totalProducts > 0 ? `${startIndex + 1}–${Math.min(startIndex + PRODUCTS_PER_PAGE, totalProducts)}` : 0} of {totalProducts} Products
+          <span className="text-xs text-slate-500 font-medium tabular-nums">
+            {products.length} verified services
           </span>
         </div>
       </div>
 
-      {/* Header Banner */}
-      <div className="bg-white border-b border-slate-200/80 py-10">
+      {/* Modern Dark Header */}
+      <div className="bg-[#0B1120] text-white border-b border-slate-800 py-12 sm:py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-            <div className="space-y-2">
-              <span className="text-xs font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-md border border-emerald-100">
-                Verified Digital Services
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+            <div className="space-y-2.5 max-w-2xl">
+              <span className="text-xs font-bold uppercase tracking-wider text-emerald-400 block">
+                Full Catalog
               </span>
-              <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-                Marketplace Catalog
+              <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight">
+                Verified accounts &amp; digital services
               </h1>
-              <p className="text-slate-600 text-sm max-w-xl">
-                Browse our complete selection of verified business accounts, reputation management tools, and digital infrastructure.
+              <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
+                Compare pricing across banking, crypto exchanges, review campaigns, social accounts, and email relays.
               </p>
             </div>
 
-            {/* Quick search inside shop */}
-            <div className="w-full md:w-80 relative">
+            <div className="relative w-full lg:w-88">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search services, platforms, accounts..."
-                className="w-full pl-10 pr-4 py-2.5 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-emerald-500 text-slate-900 shadow-2xs"
+                placeholder="Search Wise, Binance, Google reviews..."
+                className="w-full pl-10 pr-4 py-3 text-sm rounded-xl bg-slate-900 border border-slate-700 text-white placeholder-slate-400 focus:border-emerald-500 focus:outline-hidden"
               />
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
-              {searchQuery && (
-                <button
-                  onClick={() => setSearchQuery('')}
-                  className="absolute right-3 top-2.5 text-xs text-slate-400 hover:text-slate-600 cursor-pointer"
-                >
-                  ✕
-                </button>
-              )}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Main Grid and Filters */}
-      <div id="shop-grid-section" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 scroll-mt-24">
-        
-        {/* Category tabs */}
-        <div className="flex items-center space-x-2 overflow-x-auto pb-2 no-scrollbar">
-          {categories.map((cat) => {
-            const isSelected = selectedCategory === cat;
-            return (
-              <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
-                  isSelected
-                    ? 'bg-slate-900 text-white shadow-xs'
-                    : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200/80'
-                }`}
-              >
-                {cat}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Controls row: Count + Sort Dropdown */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs flex items-center justify-between gap-4">
-          <div className="flex items-center space-x-2 text-xs font-semibold text-slate-600">
-            <span>Showing <strong className="text-slate-900">{totalProducts}</strong> verified digital services</span>
+      {/* Filters + Grid */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1 lg:pb-0">
+            {categories.map((cat) => {
+              const isSelected = selectedCategory === cat;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer border ${
+                    isSelected
+                      ? 'bg-[#0B1120] text-white border-[#0B1120]'
+                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  {cat}
+                </button>
+              );
+            })}
           </div>
 
-          <div className="flex items-center space-x-2 shrink-0">
-            <span className="text-xs text-slate-500 font-medium">Sort by:</span>
+          <div className="flex items-center justify-between lg:justify-end gap-3 shrink-0">
+            <span className="text-xs text-slate-500 tabular-nums">
+              <strong className="text-slate-900">{filteredProducts.length}</strong> results
+            </span>
             <select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
-              className="text-xs font-bold bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+              onChange={(e) => setSortBy(e.target.value as 'featured' | 'price-low' | 'price-high' | 'rating')}
+              className="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:border-emerald-500 focus:outline-hidden cursor-pointer"
             >
-              <option value="featured">Most Popular / Featured</option>
-              <option value="price-low">Price: Low to High</option>
-              <option value="price-high">Price: High to Low</option>
-              <option value="rating">Highest Customer Rating</option>
+              <option value="featured">Most ordered</option>
+              <option value="price-low">Price: low to high</option>
+              <option value="price-high">Price: high to low</option>
+              <option value="rating">Highest rated</option>
             </select>
           </div>
         </div>
 
-        {/* Products Grid */}
-        {filteredProducts.length === 0 ? (
-          <div className="text-center py-20 bg-white rounded-3xl border border-slate-200 shadow-xs">
-            <p className="text-base font-bold text-slate-800">No services match your search criteria.</p>
+        {paginatedProducts.length === 0 ? (
+          <div className="text-center py-20 bg-white rounded-2xl border border-slate-200 space-y-3">
+            <h3 className="font-display text-lg font-bold text-slate-900">No matching listings</h3>
+            <p className="text-xs text-slate-500">Try a broader keyword or switch back to all departments.</p>
             <button
+              type="button"
               onClick={() => {
-                setSelectedCategory('All');
                 setSearchQuery('');
+                setSelectedCategory('All');
               }}
-              className="mt-3 px-4 py-2 bg-emerald-400 text-slate-950 font-bold text-xs rounded-xl shadow-xs cursor-pointer"
+              className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl cursor-pointer"
             >
-              Reset Search & Category
+              Reset Filters
             </button>
           </div>
         ) : (
-          <>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {paginatedProducts.map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  onViewDetails={(p) => onNavigate({ page: 'product', productId: p.id })}
-                  onAddToCart={onAddToCart}
-                  onBuyNow={onBuyNow}
-                />
-              ))}
-            </div>
-
-            {/* Pagination Controls (Limit 16 per page) */}
-            {totalPages > 1 && (
-              <div className="pt-8 pb-4 border-t border-slate-200/80 flex flex-col sm:flex-row items-center justify-between gap-4">
-                <p className="text-xs font-semibold text-slate-500">
-                  Showing <span className="text-slate-900 font-bold">{startIndex + 1}</span> to{' '}
-                  <span className="text-slate-900 font-bold">
-                    {Math.min(startIndex + PRODUCTS_PER_PAGE, totalProducts)}
-                  </span>{' '}
-                  of <span className="text-slate-900 font-bold">{totalProducts}</span> services (16 per page)
-                </p>
-
-                <div className="flex items-center space-x-1.5">
-                  <button
-                    onClick={() => handlePageChange(validCurrentPage - 1)}
-                    disabled={validCurrentPage === 1}
-                    className="px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center space-x-1 shadow-2xs cursor-pointer"
-                    aria-label="Previous Page"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                    <span className="hidden sm:inline">Prev</span>
-                  </button>
-
-                  <div className="flex items-center space-x-1">
-                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => {
-                      const isActive = pageNum === validCurrentPage;
-                      return (
-                        <button
-                          key={pageNum}
-                          onClick={() => handlePageChange(pageNum)}
-                          className={`w-9 h-9 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                            isActive
-                              ? 'bg-slate-900 text-white shadow-xs'
-                              : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200/80'
-                          }`}
-                        >
-                          {pageNum}
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <button
-                    onClick={() => handlePageChange(validCurrentPage + 1)}
-                    disabled={validCurrentPage === totalPages}
-                    className="px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center space-x-1 shadow-2xs cursor-pointer"
-                    aria-label="Next Page"
-                  >
-                    <span className="hidden sm:inline">Next</span>
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            )}
-          </>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {paginatedProducts.map((product) => (
+              <ProductCard
+                key={product.id}
+                product={product}
+                onViewDetails={(p) => onNavigate({ page: 'product', productId: p.id })}
+                onAddToCart={onAddToCart}
+                onBuyNow={onBuyNow}
+              />
+            ))}
+          </div>
         )}
 
+        {/* Pagination */}
+        {totalPages > 1 && (
+          <div className="pt-6 flex items-center justify-center space-x-2">
+            <button
+              type="button"
+              onClick={() => handlePageChange(Math.max(1, safePage - 1))}
+              disabled={safePage === 1}
+              className="p-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+              aria-label="Previous page"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+              <button
+                key={page}
+                type="button"
+                onClick={() => handlePageChange(page)}
+                className={`w-10 h-10 rounded-xl text-xs font-bold font-mono transition-colors cursor-pointer ${
+                  page === safePage
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                {page}
+              </button>
+            ))}
+
+            <button
+              type="button"
+              onClick={() => handlePageChange(Math.min(totalPages, safePage + 1))}
+              disabled={safePage === totalPages}
+              className="p-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+              aria-label="Next page"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );
 };
-

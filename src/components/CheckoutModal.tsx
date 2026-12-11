@@ -17,7 +17,6 @@ import {
   Download, 
   AlertCircle,
   Loader2,
-  Sparkles,
   QrCode,
   Info
 } from 'lucide-react';
@@ -587,13 +586,13 @@ Please confirm and arrange delivery!`;
               </div>
 
               {/* Next steps notice */}
-              <div className="p-4 bg-emerald-50/80 rounded-2xl border border-emerald-200 text-xs text-emerald-950 text-left max-w-lg mx-auto space-y-1.5">
-                <span className="font-bold flex items-center text-emerald-900">
-                  <Sparkles className="w-4 h-4 mr-1.5 text-emerald-600" />
-                  What Happens Next?
+              <div className="p-4 bg-emerald-50/70 rounded-2xl border border-emerald-200 text-xs text-emerald-950 text-left max-w-lg mx-auto space-y-1.5">
+                <span className="font-bold flex items-center text-emerald-800">
+                  <CheckCircle2 className="w-4 h-4 mr-1.5 text-emerald-600" />
+                  What happens next
                 </span>
-                <p className="text-[11px] leading-relaxed text-emerald-800">
-                  Our automated delivery system and compliance verification team are reviewing your settlement reference. Click <strong>Whats-app for Delivery</strong> below to send your complete order details directly to our delivery desk for instant dispatch.
+                <p className="text-[11px] leading-relaxed text-emerald-900/80">
+                  Our desk has logged your settlement reference. Click <strong className="text-emerald-950">Whats-app for Delivery</strong> below to send your complete order details directly to our handover team for fast dispatch.
                 </p>
               </div>
 
@@ -638,9 +637,8 @@ Please confirm and arrange delivery!`;
                 </div>
                 <div className="text-right text-xs text-slate-500">
                   <span className="font-bold text-slate-800 block">{items.length} Digital Service(s)</span>
-                  <span className="text-emerald-700 font-semibold flex items-center justify-end gap-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                    Immediate Dispatch
+                  <span className="text-emerald-600 font-semibold block">
+                    Direct handover
                   </span>
                 </div>
               </div>

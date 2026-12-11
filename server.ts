@@ -640,8 +640,19 @@ Sitemap: https://golfcrater.com/sitemap.xml
       }
     });
   } else {
-    // Production Mode: Static asset serving & pre-rendered route files
-    app.use(express.static(distPath, { index: false }));
+    // Production Mode: Static asset serving with aggressive immutable caching for hashed bundles
+    app.use(
+      express.static(distPath, {
+        index: false,
+        maxAge: '1y',
+        immutable: true,
+        setHeaders: (res, filePath) => {
+          if (filePath.endsWith('.html')) {
+            res.setHeader('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+          }
+        },
+      })
+    );
 
     app.use('*', (req: Request, res: Response) => {
       const url = req.originalUrl.split('?')[0];

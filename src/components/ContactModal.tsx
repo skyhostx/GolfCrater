@@ -1,15 +1,6 @@
 import React, { useState } from 'react';
 import { sendContactFormNotification } from '../utils/emailNotifications';
-import { 
-  X, 
-  Send, 
-  Mail, 
-  MessageCircle, 
-  CheckCircle2, 
-  Clock, 
-  ShieldCheck, 
-  PhoneCall 
-} from 'lucide-react';
+import { X, CheckCircle2, Send, MessageCircle, Mail } from 'lucide-react';
 
 interface ContactModalProps {
   isOpen: boolean;
@@ -45,20 +36,19 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 animate-in fade-in duration-200">
-      <div 
+    <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4">
+      <div
         id="contact-modal"
-        className="relative bg-white w-full max-w-xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-auto"
+        className="relative bg-white w-full max-w-xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-auto"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-slate-50">
-          <div className="flex items-center space-x-2">
-            <MessageCircle className="w-5 h-5 text-emerald-600" />
-            <h3 className="font-bold text-slate-900 text-sm">Contact GolfCrater Support</h3>
-          </div>
+          <h3 className="font-display font-bold text-slate-900 text-base">Contact GolfCrater Desk</h3>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-200 rounded-lg cursor-pointer"
+            aria-label="Close contact dialog"
+            className="p-1.5 text-slate-400 hover:text-slate-900 hover:bg-slate-200 rounded-xl cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -66,21 +56,20 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
 
         {/* Content */}
         <div className="p-6 space-y-6">
-          
-          {/* Fast channels banner */}
+          {/* Direct channels */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
             <a
               href="https://t.me/Go2Rapid?text=Hello%20GolfCrater%2C%20I%20need%20assistance%20with%20an%20inquiry"
               target="_blank"
               rel="noopener noreferrer"
-              className="p-3 bg-cyan-50/80 hover:bg-cyan-100/80 border border-cyan-200 rounded-xl flex items-center space-x-2.5 transition-colors group cursor-pointer"
+              className="p-3 rounded-2xl border border-slate-200 hover:border-sky-300 hover:bg-sky-50/40 flex items-center space-x-2.5 transition-all"
             >
-              <div className="w-8 h-8 rounded-lg bg-[#029be5] text-white flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-[#029be5] text-white flex items-center justify-center shrink-0">
                 <Send className="w-3.5 h-3.5" />
               </div>
               <div className="min-w-0">
-                <span className="font-bold text-slate-900 block text-[11px] truncate">Telegram</span>
-                <span className="text-[#029be5] font-semibold text-[10px] block truncate">@Go2Rapid</span>
+                <span className="font-bold text-slate-900 block">Telegram</span>
+                <span className="text-sky-600 font-semibold block truncate">@Go2Rapid</span>
               </div>
             </a>
 
@@ -88,129 +77,118 @@ export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, onClose }) =
               href="https://wa.me/12534080049"
               target="_blank"
               rel="noopener noreferrer"
-              className="p-3 bg-emerald-50/80 hover:bg-emerald-100/80 border border-emerald-200 rounded-xl flex items-center space-x-2.5 transition-colors group cursor-pointer"
+              className="p-3 rounded-2xl border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/40 flex items-center space-x-2.5 transition-all"
             >
-              <div className="w-8 h-8 rounded-lg bg-[#25D366] text-white flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-[#25D366] text-white flex items-center justify-center shrink-0">
                 <MessageCircle className="w-3.5 h-3.5" />
               </div>
               <div className="min-w-0">
-                <span className="font-bold text-slate-900 block text-[11px] truncate">WhatsApp</span>
-                <span className="text-emerald-700 font-semibold text-[10px] block truncate">+12534080049</span>
+                <span className="font-bold text-slate-900 block">WhatsApp</span>
+                <span className="text-emerald-600 font-mono font-semibold block truncate">+12534080049</span>
               </div>
             </a>
 
             <a
               href="mailto:support@golfcrater.com"
-              className="p-3 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-xl flex items-center space-x-2.5 transition-colors group cursor-pointer"
+              className="p-3 rounded-2xl border border-slate-200 hover:border-slate-300 hover:bg-slate-50 flex items-center space-x-2.5 transition-all"
             >
-              <div className="w-8 h-8 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
+              <div className="w-8 h-8 rounded-xl bg-[#0B1120] text-white flex items-center justify-center shrink-0">
                 <Mail className="w-3.5 h-3.5" />
               </div>
               <div className="min-w-0">
-                <span className="font-bold text-slate-900 block text-[11px] truncate">Email Desk</span>
-                <span className="text-slate-600 text-[10px] block truncate">support@golfcrater.com</span>
+                <span className="font-bold text-slate-900 block">Email</span>
+                <span className="text-slate-500 block truncate">support@golfcrater.com</span>
               </div>
             </a>
           </div>
 
           {submitted ? (
-            <div className="text-center py-8 space-y-3">
-              <div className="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 mx-auto flex items-center justify-center">
-                <CheckCircle2 className="w-8 h-8" />
+            <div className="py-8 space-y-3 text-center">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center">
+                <CheckCircle2 className="w-6 h-6" />
               </div>
-              <h4 className="text-base font-bold text-slate-900">Message Dispatched</h4>
-              <p className="text-xs text-slate-600 max-w-sm mx-auto">
-                Thank you, <strong>{name || 'Valued Customer'}</strong>. A senior support specialist will respond to <strong>{email}</strong> within 15 minutes.
+              <h4 className="font-display text-xl font-bold text-slate-900">Message sent</h4>
+              <p className="text-xs text-slate-600 max-w-sm mx-auto leading-relaxed">
+                Thanks, <strong className="text-slate-900">{name || 'there'}</strong>. We received your note and will reply to{' '}
+                <strong className="text-slate-900">{email}</strong> shortly.
               </p>
               <button
+                type="button"
                 onClick={() => {
                   setSubmitted(false);
                   onClose();
                 }}
-                className="mt-4 px-5 py-2 bg-slate-900 text-white font-bold text-xs rounded-xl cursor-pointer"
+                className="mt-2 px-5 py-2.5 bg-[#0B1120] hover:bg-emerald-600 text-white font-bold text-xs rounded-xl cursor-pointer transition-colors"
               >
-                Close Window
+                Close
               </button>
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Your Name
-                  </label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Your name</label>
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Alex Morgan"
-                    className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 focus:bg-white"
+                    className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-hidden focus:border-emerald-500 focus:bg-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                    Email Address *
-                  </label>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">Email address *</label>
                   <input
                     type="email"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="alex@business.com"
-                    className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 focus:bg-white"
+                    placeholder="alex@company.com"
+                    className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-hidden focus:border-emerald-500 focus:bg-white"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Inquiry Topic
-                </label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Topic</label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 focus:bg-white"
+                  className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-900 focus:outline-hidden focus:border-emerald-500 focus:bg-white"
                 >
-                  <option value="General Inquiry">General Marketplace Inquiry</option>
-                  <option value="Custom Review Campaign">Custom Volume Review Campaign (Google, Yelp, Trustpilot)</option>
-                  <option value="Enterprise Bank/Crypto Accounts">Enterprise Bank & Crypto Accounts Procurement</option>
-                  <option value="Payment Handshake Assistance">Payment Gateway / TxHash Verification</option>
-                  <option value="Replacement & Warranty">60-Day Replacement & Warranty Claim</option>
+                  <option value="General Inquiry">General question</option>
+                  <option value="Custom Review Campaign">Custom review volume</option>
+                  <option value="Enterprise Bank/Crypto Accounts">Bank &amp; crypto accounts</option>
+                  <option value="Payment Handshake Assistance">Payment or TxID check</option>
+                  <option value="Replacement & Warranty">60-day replacement request</option>
                 </select>
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Message / Requirements *
-                </label>
+                <label className="block text-xs font-bold text-slate-700 mb-1">Message *</label>
                 <textarea
                   required
                   rows={4}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Provide your requirements or question..."
-                  className="w-full text-xs bg-slate-50 border border-slate-200 rounded-lg p-3 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 focus:bg-white"
-                ></textarea>
+                  placeholder="Share what you need or include your Order ID..."
+                  className="w-full text-sm bg-slate-50 border border-slate-200 rounded-xl p-3 text-slate-900 focus:outline-hidden focus:border-emerald-500 focus:bg-white"
+                />
               </div>
 
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-3 bg-emerald-400 hover:bg-emerald-300 disabled:opacity-60 text-slate-950 font-bold text-xs rounded-xl shadow-xs transition-colors flex items-center justify-center space-x-2 cursor-pointer"
+                className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold text-sm rounded-xl shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
               >
-                <Send className="w-3.5 h-3.5" />
-                <span>{submitting ? 'Submitting Inquiry...' : 'Submit Inquiry'}</span>
+                {submitting ? 'Sending...' : 'Send Message'}
               </button>
 
-              <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1">
-                <span className="flex items-center">
-                  <Clock className="w-3.5 h-3.5 text-emerald-600 mr-1" /> Average response: 12 minutes
-                </span>
-                <span>Operating 24/7/365</span>
-              </div>
+              <p className="text-[11px] text-slate-500 text-center">
+                Typical response time under 15 minutes.
+              </p>
             </form>
           )}
-
         </div>
       </div>
     </div>

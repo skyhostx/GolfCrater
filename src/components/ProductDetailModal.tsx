@@ -248,20 +248,20 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 <div className="grid grid-cols-2 gap-3">
                   <button
                     onClick={handleAddToCart}
-                    className={`py-3 px-4 rounded-xl text-xs font-bold border flex items-center justify-center space-x-2 transition-all cursor-pointer ${
+                    className={`py-3 px-4 rounded-xl text-xs font-bold border flex items-center justify-center space-x-2 transition-colors cursor-pointer ${
                       addedAnimation 
-                        ? 'bg-emerald-600 text-white border-emerald-600' 
-                        : 'bg-slate-50 text-slate-900 border-slate-200 hover:bg-slate-100 hover:border-slate-300'
+                        ? 'bg-[#0B1120] text-white border-[#0B1120]' 
+                        : 'bg-slate-50 text-slate-900 border-slate-200 hover:bg-slate-100'
                     }`}
                   >
                     {addedAnimation ? (
                       <>
                         <Check className="w-4 h-4" />
-                        <span>Added to Cart!</span>
+                        <span>Added to Cart</span>
                       </>
                     ) : (
                       <>
-                        <ShoppingBag className="w-4 h-4 text-slate-700" />
+                        <ShoppingBag className="w-4 h-4 text-slate-600" />
                         <span>Add to Cart</span>
                       </>
                     )}
@@ -269,10 +269,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
                   <button
                     onClick={handleBuyNow}
-                    className="py-3 px-4 rounded-xl text-xs font-extrabold bg-emerald-400 hover:bg-emerald-300 text-slate-950 transition-all flex items-center justify-center space-x-2 shadow-md cursor-pointer"
+                    className="py-3 px-4 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-colors flex items-center justify-center space-x-2 cursor-pointer"
                   >
-                    <Zap className="w-4 h-4 text-slate-950" />
-                    <span>Instant Checkout</span>
+                    <span>Order Now</span>
                   </button>
                 </div>
 

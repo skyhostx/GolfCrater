@@ -1,16 +1,15 @@
 import React from 'react';
-import { 
-  Landmark, 
-  Coins, 
-  Star, 
-  Smartphone, 
-  Mail, 
-  Wrench, 
-  ArrowRight,
+import {
   ShieldCheck,
-  Layers
+  Landmark,
+  Coins,
+  Star,
+  Smartphone,
+  Mail,
+  Layers,
+  ArrowUpRight,
 } from 'lucide-react';
-import { categoryToSlug } from '../utils/navigation';
+import { routeToPath } from '../utils/navigation';
 
 interface CategoryGridProps {
   onSelectCategory: (category: string) => void;
@@ -23,155 +22,125 @@ export const CategoryGrid: React.FC<CategoryGridProps> = ({
 }) => {
   const categories = [
     {
-      id: 'Account',
-      title: 'Account',
+      name: 'Account',
+      label: 'Business Accounts',
       icon: ShieldCheck,
-      description: 'Verified developer, ad networks, and e-commerce marketplace accounts. Apple Developer, Google Play, Amazon, and GitHub.',
-      actionText: 'Explore Developer & Ad Accounts',
-      bgClass: 'hover:border-emerald-400 group-hover:bg-emerald-50/50',
-      iconClass: 'text-emerald-700 bg-emerald-100/70',
-      badge: 'Enterprise & Dev',
+      description: 'Verified PayPal, Stripe, Wise, Payoneer, and payment accounts.',
     },
     {
-      id: 'Bank Account',
-      title: 'Bank Account',
+      name: 'Bank Account',
+      label: 'Bank Accounts',
       icon: Landmark,
-      description: 'Legitimate business and financial-related services where legally permitted. PayPal, Stripe, Wise, and Cash App solutions.',
-      actionText: 'Explore Bank Services',
-      bgClass: 'hover:border-emerald-400 group-hover:bg-emerald-50/50',
-      iconClass: 'text-emerald-700 bg-emerald-100/70',
-      badge: 'Verified KYC',
+      description: 'Verified checking, savings, and business banking profiles.',
     },
     {
-      id: 'Crypto Account',
-      title: 'Crypto Account',
+      name: 'Crypto Account',
+      label: 'Crypto Exchanges',
       icon: Coins,
-      description: 'Crypto-related services and resources that comply with applicable laws and platform requirements. Binance, Coinbase, and Kraken.',
-      actionText: 'Explore Crypto Services',
-      bgClass: 'hover:border-blue-400 group-hover:bg-blue-50/50',
-      iconClass: 'text-blue-700 bg-blue-100/70',
-      badge: 'High Limits',
+      description: 'Verified Binance, Coinbase, Kraken, and exchange profiles.',
     },
     {
-      id: 'Reviews Service',
-      title: 'Reviews Service',
+      name: 'Reviews Service',
+      label: 'Reviews Service',
       icon: Star,
-      description: 'Legitimate reputation-management services, such as review monitoring, customer-feedback systems, and review-request tools.',
-      actionText: 'Explore Review Services',
-      bgClass: 'hover:border-amber-400 group-hover:bg-amber-50/50',
-      iconClass: 'text-amber-700 bg-amber-100/70',
-      badge: '5-Star Retention',
+      description: 'Gradual drip reviews for Google, Trustpilot, Yelp, and G2.',
     },
     {
-      id: 'SMM Account',
-      title: 'SMM Account',
+      name: 'SMM Account',
+      label: 'Social Media',
       icon: Smartphone,
-      description: 'Social-media marketing tools, aged creator channels, and legitimate marketing growth services.',
-      actionText: 'Explore SMM Services',
-      bgClass: 'hover:border-indigo-400 group-hover:bg-indigo-50/50',
-      iconClass: 'text-indigo-700 bg-indigo-100/70',
-      badge: 'Aged Profiles',
+      description: 'Aged creator and business accounts with organic history.',
     },
     {
-      id: 'Email Service',
-      title: 'Email Service',
+      name: 'Email Service',
+      label: 'Email & SMTP',
       icon: Mail,
-      description: 'Business email, email-management, marketing servers, and high-deliverability digital infrastructure.',
-      actionText: 'Explore Email Services',
-      bgClass: 'hover:border-teal-400 group-hover:bg-teal-50/50',
-      iconClass: 'text-teal-700 bg-teal-100/70',
-      badge: 'Warm IP Pools',
+      description: 'Aged PVA Gmail batches and pre-warmed SMTP relays.',
     },
     {
-      id: 'Other',
-      title: 'Other',
+      name: 'Other',
+      label: 'Tools & Add-ons',
       icon: Layers,
-      description: 'Specialized identity verification assets, SSN numbers, driving license records, and virtual VoIP accounts.',
-      actionText: 'Explore Identity & VoIP Assets',
-      bgClass: 'hover:border-amber-400 group-hover:bg-amber-50/50',
-      iconClass: 'text-amber-700 bg-amber-100/70',
-      badge: 'KYC & VoIP',
+      description: 'Cloud accounts, verification add-ons, and custom kits.',
     },
     {
-      id: 'Digital Tools',
-      title: 'Digital Tools',
-      icon: Wrench,
-      description: 'Software licenses, developer templates, automation tools, and downloadable digital assets.',
-      actionText: 'Explore Digital Tools',
-      bgClass: 'hover:border-violet-400 group-hover:bg-violet-50/50',
-      iconClass: 'text-violet-700 bg-violet-100/70',
-      badge: 'Instant Key',
+      name: 'All',
+      label: 'Full Catalog',
+      icon: ArrowUpRight,
+      description: 'Browse every verified service and account in one place.',
     },
   ];
 
   return (
-    <section id="categories" className="py-16 bg-white border-b border-slate-100">
+    <section id="categories" className="py-16 sm:py-20 bg-white border-b border-slate-200/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        
-        {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-12">
-          <span className="text-xs font-bold uppercase tracking-widest text-emerald-700 bg-emerald-50 px-3 py-1 rounded-full border border-emerald-200">
-            Marketplace Categories
-          </span>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight mt-3">
-            Explore Our Services
-          </h2>
-          <p className="text-slate-600 text-sm sm:text-base mt-2">
-            Select a specialized category below to view verified packages, technical specifications, and tier pricing.
+        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
+          <div className="space-y-2 max-w-2xl">
+            <span className="text-xs font-bold uppercase tracking-wider text-emerald-600">
+              Browse by department
+            </span>
+            <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+              Shop verified categories
+            </h2>
+          </div>
+          <p className="text-sm text-slate-500 max-w-sm">
+            Pick a department below to compare available packages, specs, and delivery times.
           </p>
         </div>
 
-        {/* 6 Grid Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {categories.map((cat) => {
             const Icon = cat.icon;
-            const isSelected = activeCategory === cat.id;
+            const isActive = activeCategory === cat.name;
+            const href =
+              cat.name === 'All'
+                ? routeToPath({ page: 'shop' })
+                : routeToPath({ page: 'category', category: cat.name });
 
             return (
               <a
-                key={cat.id}
-                id={`category-card-${cat.id.toLowerCase().replace(/\s+/g, '-')}`}
-                href={`/category/${categoryToSlug(cat.id)}`}
+                key={cat.name}
+                href={href}
                 onClick={(e) => {
-                  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) {
-                    e.preventDefault();
-                    onSelectCategory(cat.id);
-                  }
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                  e.preventDefault();
+                  onSelectCategory(cat.name);
                 }}
-                className={`group relative bg-white rounded-2xl border p-6 sm:p-7 transition-all duration-200 block text-left flex flex-col justify-between ${
-                  isSelected 
-                    ? 'border-emerald-500 shadow-md ring-2 ring-emerald-500/20 bg-emerald-50/30' 
-                    : 'border-slate-200 hover:border-slate-300 hover:shadow-lg hover:-translate-y-0.5'
+                className={`group p-5 rounded-2xl border transition-all duration-200 flex flex-col justify-between text-left ${
+                  isActive
+                    ? 'bg-emerald-50/60 border-emerald-500 shadow-sm'
+                    : 'bg-slate-50/70 hover:bg-white border-slate-200/80 hover:border-emerald-300 hover:shadow-lg hover:shadow-slate-900/5 hover:-translate-y-0.5'
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between mb-4">
-                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center transition-transform group-hover:scale-105 ${cat.iconClass}`}>
-                      <Icon className="w-6 h-6" />
+                    <div
+                      className={`w-10 h-10 rounded-xl flex items-center justify-center border transition-colors ${
+                        isActive
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-white text-emerald-600 border-slate-200 group-hover:bg-emerald-600 group-hover:text-white group-hover:border-emerald-600'
+                      }`}
+                    >
+                      <Icon className="w-5 h-5" />
                     </div>
-                    <span className="text-[11px] font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-md">
-                      {cat.badge}
-                    </span>
+                    <ArrowUpRight className="w-4 h-4 text-slate-400 group-hover:text-emerald-600 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
                   </div>
 
-                  <h3 className="text-xl font-bold text-slate-900 group-hover:text-emerald-700 transition-colors">
-                    {cat.title}
+                  <h3 className="font-display text-base font-bold text-slate-900 group-hover:text-emerald-700 transition-colors">
+                    {cat.label}
                   </h3>
-
-                  <p className="text-slate-600 text-xs sm:text-sm mt-2 leading-relaxed">
+                  <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
                     {cat.description}
                   </p>
                 </div>
 
-                <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-slate-900 group-hover:text-emerald-700">
-                  <span>{cat.actionText}</span>
-                  <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
-                </div>
+                <span className="text-xs font-semibold text-emerald-600 mt-4 inline-flex items-center">
+                  Explore department →
+                </span>
               </a>
             );
           })}
         </div>
-
       </div>
     </section>
   );

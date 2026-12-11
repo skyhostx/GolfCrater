@@ -3,21 +3,7 @@ import { Product, ProductVariant } from '../types';
 import { AppRoute } from '../utils/navigation';
 import { CATEGORIES } from '../data/products';
 import { ProductCard } from '../components/ProductCard';
-import { 
-  ShieldCheck, 
-  Zap, 
-  ChevronRight, 
-  Landmark, 
-  Coins, 
-  Star, 
-  Smartphone, 
-  Mail, 
-  Package, 
-  Lock,
-  ArrowRight,
-  HelpCircle,
-  Layers
-} from 'lucide-react';
+import { ChevronRight, Package, ArrowRight, CheckCircle2 } from 'lucide-react';
 
 interface CategoryPageProps {
   category: string;
@@ -36,7 +22,6 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({
 }) => {
   const [sortBy, setSortBy] = useState<'featured' | 'price-low' | 'price-high' | 'rating'>('featured');
 
-  // Filter products for this category
   const categoryProducts = products.filter((p) => {
     if (category === 'Reviews Service' || category === 'Reviews') {
       return (p.category as string) === 'Reviews' || (p.category as string) === 'Reviews Service';
@@ -55,7 +40,6 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({
     return prices.length > 0 ? Math.min(...prices) : 0;
   };
 
-  // Apply sorting
   const displayedProducts = [...categoryProducts].sort((a, b) => {
     if (sortBy === 'price-low') {
       const diff = getProductPrice(a) - getProductPrice(b);
@@ -82,43 +66,21 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({
       (category === 'Email' && c.name === 'Email Service')
   ) || {
     name: category,
-    description: `Premium verified ${category.toLowerCase()} solutions, digital accounts, and operational infrastructure.`,
+    description: `Verified ${category.toLowerCase()} solutions and digital business packages.`,
   };
 
-  const getCategoryIcon = (cat: string) => {
-    switch (cat) {
-      case 'Account':
-        return <ShieldCheck className="w-8 h-8 text-emerald-600" />;
-      case 'Bank Account':
-        return <Landmark className="w-8 h-8 text-emerald-600" />;
-      case 'Crypto Account':
-        return <Coins className="w-8 h-8 text-blue-600" />;
-      case 'Reviews Service':
-      case 'Reviews':
-        return <Star className="w-8 h-8 text-amber-500 fill-amber-500" />;
-      case 'SMM Account':
-        return <Smartphone className="w-8 h-8 text-indigo-600" />;
-      case 'Email Service':
-        return <Mail className="w-8 h-8 text-teal-600" />;
-      case 'Other':
-        return <Layers className="w-8 h-8 text-amber-600" />;
-      default:
-        return <Package className="w-8 h-8 text-slate-500" />;
-    }
-  };
-
-  // Other categories for exploration
   const otherCategories = CATEGORIES.filter(
     (c) => c.name !== category && (category !== 'Reviews' || c.name !== 'Reviews Service')
   );
 
   return (
-    <div className="bg-slate-50/50 min-h-screen pb-20 animate-in fade-in duration-200">
-      {/* Breadcrumbs bar */}
-      <div className="bg-white border-b border-slate-200/80 sticky top-14 z-30 shadow-xs">
+    <div className="bg-slate-50 min-h-screen pb-20">
+      {/* Breadcrumbs */}
+      <div className="bg-white border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between">
-          <nav className="flex items-center space-x-2 text-xs font-semibold text-slate-500">
+          <nav className="flex items-center space-x-2 text-xs text-slate-500 font-medium">
             <button
+              type="button"
               onClick={() => onNavigate({ page: 'home' })}
               className="hover:text-emerald-600 transition-colors cursor-pointer"
             >
@@ -126,102 +88,90 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({
             </button>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
             <button
+              type="button"
               onClick={() => onNavigate({ page: 'shop' })}
               className="hover:text-emerald-600 transition-colors cursor-pointer"
             >
-              Marketplace
+              Shop
             </button>
             <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-            <span className="text-slate-900 font-bold">{category}</span>
+            <span className="text-slate-900 font-semibold">{category}</span>
           </nav>
 
-          <span className="text-xs font-semibold text-slate-500 hidden sm:inline">
-            {categoryProducts.length} Services Available
+          <span className="text-xs text-slate-500 font-medium tabular-nums hidden sm:inline">
+            {categoryProducts.length} packages available
           </span>
         </div>
       </div>
 
-      {/* Category Hero Banner */}
-      <div className="bg-gradient-to-b from-white to-slate-50 border-b border-slate-200/80 py-12 sm:py-16">
+      {/* Category Modern Header */}
+      <div className="bg-[#0B1120] text-white py-12 sm:py-16 border-b border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-8">
-            <div className="space-y-4 max-w-2xl">
-              <div className="inline-flex items-center space-x-2 bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-2xs">
-                <span className="p-1 rounded-lg bg-slate-50">
-                  {getCategoryIcon(category)}
-                </span>
-                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-700">
-                  Verified Category
-                </span>
-              </div>
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-slate-900 tracking-tight">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-8">
+            <div className="space-y-3 max-w-2xl">
+              <span className="text-xs font-bold uppercase tracking-wider text-emerald-400 block">
+                Department
+              </span>
+              <h1 className="font-display text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight">
                 {category}
               </h1>
-              <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-                {categoryMeta.description} Each package includes strict verification, security handover keys, and full 60-day replacement warranty protection.
+              <p className="text-slate-300 text-sm sm:text-base leading-relaxed">
+                {categoryMeta.description} Checked before handover and covered by our 60-day replacement policy.
               </p>
             </div>
 
-            {/* Quick Guarantees Box */}
-            <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm shrink-0 md:w-80 space-y-3">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400 block">
-                Quality Standards
-              </span>
-              <div className="space-y-2.5 text-xs">
-                <div className="flex items-center space-x-2 text-slate-700">
-                  <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span className="font-semibold">60-Day Replacement Guarantee</span>
-                </div>
-                <div className="flex items-center space-x-2 text-slate-700">
-                  <Zap className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span className="font-semibold">Automated & Drip Delivery</span>
-                </div>
-                <div className="flex items-center space-x-2 text-slate-700">
-                  <Lock className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span className="font-semibold">100% Lawful & Verified Accounts</span>
-                </div>
-              </div>
+            <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 shrink-0 md:w-72 space-y-2 text-xs text-slate-300">
+              <p className="font-bold text-white mb-1">Included with every order</p>
+              <p className="flex items-center space-x-2">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span>60-day replacement cover</span>
+              </p>
+              <p className="flex items-center space-x-2">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span>Email, Telegram &amp; WhatsApp handover</span>
+              </p>
+              <p className="flex items-center space-x-2">
+                <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                <span>Crypto, Skrill &amp; Bank Wire checkout</span>
+              </p>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Main Content Area: Filters + Product Grid */}
+      {/* Main Content */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-8">
-        
-        {/* Controls Bar: Sort */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-xs flex items-center justify-between gap-4">
-          <div className="text-xs font-semibold text-slate-600">
-            <span>Showing <strong className="text-slate-900">{displayedProducts.length}</strong> verified digital services in {categoryMeta.name}</span>
+        <div className="flex items-center justify-between gap-4 bg-white p-4 rounded-2xl border border-slate-200 shadow-2xs">
+          <div className="text-xs text-slate-600 tabular-nums">
+            Showing <span className="font-bold text-slate-900">{displayedProducts.length}</span> listings in {categoryMeta.name}
           </div>
 
-          {/* Sort Dropdown */}
           <div className="flex items-center space-x-2 shrink-0">
-            <span className="text-xs text-slate-500 font-medium">Sort by:</span>
+            <span className="text-xs font-semibold text-slate-500">Sort:</span>
             <select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as any)}
-              className="text-xs font-bold bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 cursor-pointer"
+              onChange={(e) => setSortBy(e.target.value as 'featured' | 'price-low' | 'price-high' | 'rating')}
+              className="text-xs font-semibold bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:border-emerald-500 focus:outline-hidden cursor-pointer"
             >
-              <option value="featured">Most Popular / Featured</option>
-              <option value="price-low">Price: Low to High</option>
-              <option value="price-high">Price: High to Low</option>
-              <option value="rating">Highest Rating</option>
+              <option value="featured">Most ordered</option>
+              <option value="price-low">Price: low to high</option>
+              <option value="price-high">Price: high to low</option>
+              <option value="rating">Highest rated</option>
             </select>
           </div>
         </div>
 
-        {/* Product Cards Grid */}
         {displayedProducts.length === 0 ? (
-          <div className="text-center py-20 bg-white rounded-3xl border border-slate-200 shadow-xs">
-            <Package className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-            <h3 className="text-lg font-bold text-slate-800">No services found in this category</h3>
-            <p className="text-xs text-slate-500 mt-1">Check back soon or explore our other verified marketplace categories.</p>
+          <div className="text-center py-20 bg-white rounded-2xl border border-slate-200">
+            <Package className="w-10 h-10 text-slate-400 mx-auto mb-3" />
+            <h3 className="font-display text-base font-bold text-slate-900">No listings in this department yet</h3>
+            <p className="text-xs text-slate-500 mt-1">Browse the full catalog or message us for a custom request.</p>
             <button
+              type="button"
               onClick={() => onNavigate({ page: 'shop' })}
-              className="mt-4 px-4 py-2 bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-bold text-xs rounded-xl shadow-xs cursor-pointer"
+              className="mt-4 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl cursor-pointer"
             >
-              Explore All Services
+              View Full Catalog
             </button>
           </div>
         ) : (
@@ -238,18 +188,16 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({
           </div>
         )}
 
-        {/* Explore other categories */}
-        <div className="pt-10 border-t border-slate-200 space-y-6">
+        {/* Other departments */}
+        <div className="pt-10 border-t border-slate-200 space-y-5">
           <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-xl font-bold text-slate-900">Explore Other Categories</h3>
-              <p className="text-xs text-slate-500">Discover additional verified business infrastructure</p>
-            </div>
+            <h3 className="font-display text-2xl font-extrabold text-slate-900">Other departments</h3>
             <button
+              type="button"
               onClick={() => onNavigate({ page: 'shop' })}
               className="text-xs font-bold text-emerald-600 hover:text-emerald-700 flex items-center space-x-1 cursor-pointer"
             >
-              <span>All Products</span>
+              <span>All listings</span>
               <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -258,21 +206,18 @@ export const CategoryPage: React.FC<CategoryPageProps> = ({
             {otherCategories.map((c) => (
               <button
                 key={c.id}
+                type="button"
                 onClick={() => onNavigate({ page: 'category', category: c.name })}
-                className="p-4 bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl text-left transition-all hover:border-emerald-300 hover:shadow-xs group cursor-pointer"
+                className="p-4 rounded-2xl border border-slate-200 bg-white hover:border-emerald-300 hover:shadow-md text-left transition-all group cursor-pointer"
               >
-                <div className="p-2 rounded-xl bg-slate-50 w-fit mb-2 group-hover:scale-105 transition-transform">
-                  {getCategoryIcon(c.name)}
-                </div>
-                <h4 className="text-xs font-bold text-slate-900 group-hover:text-emerald-700">
+                <h4 className="text-xs font-bold text-slate-900 group-hover:text-emerald-600">
                   {c.name}
                 </h4>
-                <span className="text-[10px] text-slate-400 block mt-0.5">Explore services →</span>
+                <span className="text-[11px] text-slate-500 block mt-1">Explore →</span>
               </button>
             ))}
           </div>
         </div>
-
       </div>
     </div>
   );
