@@ -91,6 +91,234 @@
   animation: routeProgressFlash 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
+/* =========================================================
+   Scroll-Triggered Reveal Animations (GPU transform/opacity)
+   ========================================================= */
+.reveal-el {
+  opacity: 0;
+  will-change: transform, opacity;
+  transition:
+    opacity 620ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 680ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal-up {
+  transform: translate3d(0, 28px, 0);
+}
+
+.reveal-down {
+  transform: translate3d(0, -24px, 0);
+}
+
+.reveal-left {
+  transform: translate3d(-28px, 0, 0);
+}
+
+.reveal-right {
+  transform: translate3d(28px, 0, 0);
+}
+
+.reveal-zoom {
+  transform: translate3d(0, 18px, 0) scale(0.96);
+}
+
+.reveal-el.reveal-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  will-change: auto;
+}
+
+/* Crisp subtle page mount animation */
+@keyframes pageEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-page-enter {
+  animation: pageEnter 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Immediate Hero mount choreography (visible without scrolling) */
+@keyframes heroRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 20px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-hero-enter {
+  animation: heroRise 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* =========================================================
+   Always-On Ambient / Idle Motion (Runs without scrolling)
+   ========================================================= */
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 5.6s ease-in-out infinite;
+}
+
+@keyframes floatSubtle {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -5px, 0);
+  }
+}
+
+.animate-float-subtle {
+  animation: floatSubtle 4.2s ease-in-out infinite;
+}
+
+@keyframes orbDrift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.45;
+  }
+  33% {
+    transform: translate3d(26px, -18px, 0) scale(1.08);
+    opacity: 0.65;
+  }
+  66% {
+    transform: translate3d(-18px, 16px, 0) scale(0.95);
+    opacity: 0.5;
+  }
+}
+
+.animate-orb-drift {
+  animation: orbDrift 13s ease-in-out infinite;
+}
+
+.animate-orb-drift-reverse {
+  animation: orbDrift 16s ease-in-out infinite reverse;
+}
+
+@keyframes shimmerGradient {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.animate-shimmer-text {
+  background: linear-gradient(110deg, #059669 0%, #10b981 30%, #0d9488 55%, #34d399 78%, #059669 100%);
+  background-size: 240% 240%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmerGradient 6s ease-in-out infinite;
+}
+
+@keyframes btnSheenSweep {
+  0%, 62% {
+    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+  }
+  70% {
+    opacity: 0.45;
+  }
+  88% {
+    transform: translateX(240%) skewX(-22deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(240%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+.btn-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
+  pointer-events: none;
+  animation: btnSheenSweep 4.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes pulseRing {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.65;
+  }
+  70% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.42);
+    opacity: 0;
+  }
+}
+
+.animate-pulse-ring {
+  animation: pulseRing 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes marqueeScroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marqueeScroll 32s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+@keyframes faqReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-faq-reveal {
+  animation: faqReveal 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -107,6 +335,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .reveal-el {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;

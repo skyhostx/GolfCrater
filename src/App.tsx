@@ -12,6 +12,7 @@ import { SEO } from './components/SEO';
 import { getCategorySeo, getProductSeo, getSiteStructuredData } from './utils/seoData';
 import { FloatingContactWidget } from './components/FloatingContactWidget';
 import { CustomCursor } from './components/CustomCursor';
+import { ScrollProgressBar } from './components/ScrollProgressBar';
 import { optimizeImageUrl, preloadImage } from './utils/imageOptimization';
 import { Check } from 'lucide-react';
 
@@ -509,6 +510,9 @@ export default function App() {
       {/* Sleek Adaptive Custom Cursor */}
       <CustomCursor />
 
+      {/* Smooth GPU Scroll Progress Bar */}
+      <ScrollProgressBar />
+
       {/* Instant Route Progress Indicator */}
       {routeKey > 0 && (
         <div
@@ -520,7 +524,7 @@ export default function App() {
 
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 left-6 z-50 bg-[#0B1120] text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-xl flex items-center space-x-2.5 border border-slate-800">
+        <div className="animate-faq-reveal fixed bottom-6 left-6 z-50 bg-[#0B1120] text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-xl flex items-center space-x-2.5 border border-slate-800">
           <Check className="w-4 h-4 text-emerald-400" />
           <span>{toastMessage}</span>
         </div>
@@ -540,7 +544,7 @@ export default function App() {
       />
 
       {/* Main Page Content Body */}
-      <main key={routeKey} className="flex-1">
+      <main key={routeKey} className="flex-1 animate-page-enter">
         <Suspense fallback={<div className="min-h-[60vh] bg-white" />}>
           {renderCurrentPage()}
         </Suspense>

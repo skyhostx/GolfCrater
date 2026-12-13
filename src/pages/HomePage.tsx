@@ -11,6 +11,7 @@ import { WhyChooseUs } from '../components/WhyChooseUs';
 import { CustomerReviewsSection } from '../components/CustomerReviewsSection';
 import { FAQSection } from '../components/FAQSection';
 import { Newsletter } from '../components/Newsletter';
+import { ScrollReveal } from '../components/ScrollReveal';
 import { ArrowRight } from 'lucide-react';
 
 interface HomePageProps {
@@ -91,39 +92,41 @@ export const HomePage: React.FC<HomePageProps> = ({
       {/* Featured Catalog */}
       <section id="products" className="py-16 sm:py-24 bg-slate-50/70 border-b border-slate-200/80">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 block mb-1.5">
-                Live Marketplace
-              </span>
-              <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
-                Popular packages
-              </h2>
-              <p className="text-slate-500 text-sm mt-1 tabular-nums">
-                {filteredProducts.length} verified listings in{' '}
-                <span className="font-semibold text-slate-900">
-                  {selectedCategory === 'All' ? 'all departments' : selectedCategory}
+          <ScrollReveal variant="up">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 block mb-1.5">
+                  Live Marketplace
                 </span>
-              </p>
-            </div>
+                <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-slate-900 tracking-tight">
+                  Popular packages
+                </h2>
+                <p className="text-slate-500 text-sm mt-1 tabular-nums">
+                  {filteredProducts.length} verified listings in{' '}
+                  <span className="font-semibold text-slate-900">
+                    {selectedCategory === 'All' ? 'all departments' : selectedCategory}
+                  </span>
+                </p>
+              </div>
 
-            <div className="flex items-center space-x-2.5">
-              <label htmlFor="home-sort-select" className="text-xs text-slate-500 font-semibold">
-                Sort by
-              </label>
-              <select
-                id="home-sort-select"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as 'featured' | 'price-low' | 'price-high' | 'rating')}
-                className="text-xs font-semibold bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-800 focus:border-emerald-500 focus:outline-hidden cursor-pointer shadow-2xs"
-              >
-                <option value="featured">Most ordered</option>
-                <option value="price-low">Price: low to high</option>
-                <option value="price-high">Price: high to low</option>
-                <option value="rating">Highest rated</option>
-              </select>
+              <div className="flex items-center space-x-2.5">
+                <label htmlFor="home-sort-select" className="text-xs text-slate-500 font-semibold">
+                  Sort by
+                </label>
+                <select
+                  id="home-sort-select"
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as 'featured' | 'price-low' | 'price-high' | 'rating')}
+                  className="text-xs font-semibold bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-slate-800 focus:border-emerald-500 focus:outline-hidden cursor-pointer shadow-2xs"
+                >
+                  <option value="featured">Most ordered</option>
+                  <option value="price-low">Price: low to high</option>
+                  <option value="price-high">Price: high to low</option>
+                  <option value="rating">Highest rated</option>
+                </select>
+              </div>
             </div>
-          </div>
+          </ScrollReveal>
 
           {/* Sleek Modern Segmented Filter Tabs */}
           <div className="flex items-center gap-2 overflow-x-auto pb-2 mb-8 no-scrollbar">
@@ -161,28 +164,36 @@ export const HomePage: React.FC<HomePageProps> = ({
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {filteredProducts.map((product) => (
-                <ProductCard
+              {filteredProducts.map((product, idx) => (
+                <ScrollReveal
                   key={product.id}
-                  product={product}
-                  onViewDetails={(p) => onNavigate({ page: 'product', productId: p.id })}
-                  onAddToCart={onAddToCart}
-                  onBuyNow={onBuyNow}
-                />
+                  variant="up"
+                  delay={(idx % 4) * 55}
+                  className="h-full"
+                >
+                  <ProductCard
+                    product={product}
+                    onViewDetails={(p) => onNavigate({ page: 'product', productId: p.id })}
+                    onAddToCart={onAddToCart}
+                    onBuyNow={onBuyNow}
+                  />
+                </ScrollReveal>
               ))}
             </div>
           )}
 
-          <div className="mt-12 text-center">
-            <button
-              type="button"
-              onClick={() => onNavigate({ page: 'shop' })}
-              className="inline-flex items-center justify-center space-x-2 px-8 py-3.5 bg-[#0B1120] hover:bg-emerald-600 text-white font-bold text-sm rounded-xl shadow-md transition-colors cursor-pointer"
-            >
-              <span>Browse Full Catalog</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-          </div>
+          <ScrollReveal variant="up" delay={60}>
+            <div className="mt-12 text-center">
+              <button
+                type="button"
+                onClick={() => onNavigate({ page: 'shop' })}
+                className="btn-sheen group inline-flex items-center justify-center space-x-2 px-8 py-3.5 bg-[#0B1120] hover:bg-emerald-600 text-white font-bold text-sm rounded-xl shadow-md hover:-translate-y-0.5 transition-all cursor-pointer"
+              >
+                <span>Browse Full Catalog</span>
+                <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
+              </button>
+            </div>
+          </ScrollReveal>
         </div>
       </section>
 

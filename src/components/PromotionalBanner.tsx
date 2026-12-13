@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Copy, Check, ArrowRight, Tag } from 'lucide-react';
+import { ScrollReveal } from './ScrollReveal';
 
 interface PromotionalBannerProps {
   onViewDeals: () => void;
@@ -17,68 +18,80 @@ export const PromotionalBanner: React.FC<PromotionalBannerProps> = ({ onViewDeal
   return (
     <section className="py-16 sm:py-20 bg-slate-50 border-b border-slate-200/80">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="bg-[#0B1120] rounded-3xl border border-slate-800 p-8 sm:p-12 lg:p-14 shadow-2xl shadow-slate-900/15 overflow-hidden relative">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
-            <div className="lg:col-span-7 space-y-4 text-white">
-              <div className="inline-flex items-center space-x-2 text-xs font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 px-3 py-1 rounded-lg">
-                <Tag className="w-3.5 h-3.5" />
-                <span>Welcome Offer · 20% Off</span>
-              </div>
+        <ScrollReveal variant="zoom">
+          <div className="bg-[#0B1120] rounded-3xl border border-slate-800 p-8 sm:p-12 lg:p-14 shadow-2xl shadow-slate-900/15 overflow-hidden relative">
+            {/* Ambient drifting midnight aurora glows */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-24 -left-16 w-72 h-72 rounded-full bg-emerald-500/20 blur-3xl animate-orb-drift"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -bottom-24 -right-12 w-80 h-80 rounded-full bg-teal-400/15 blur-3xl animate-orb-drift-reverse"
+            />
 
-              <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">
-                Save 20% on your first order with code GOLF20.
-              </h2>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center relative z-10">
+              <div className="lg:col-span-7 space-y-4 text-white">
+                <div className="inline-flex items-center space-x-2 text-xs font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/25 px-3 py-1 rounded-lg">
+                  <Tag className="w-3.5 h-3.5" />
+                  <span>Welcome Offer · 20% Off</span>
+                </div>
 
-              <p className="text-sm sm:text-base text-slate-300 max-w-xl leading-relaxed">
-                Applies to every verified account, review campaign, and SMTP package in the store. Enter the code at checkout and get instant savings with full 60-day replacement cover.
-              </p>
+                <h2 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+                  Save 20% on your first order with code GOLF20.
+                </h2>
 
-              <div className="pt-2 flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  onClick={onViewDeals}
-                  className="inline-flex items-center space-x-2 px-6 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition-colors cursor-pointer"
-                >
-                  <span>Shop with 20% Off</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
+                <p className="text-sm sm:text-base text-slate-300 max-w-xl leading-relaxed">
+                  Applies to every verified account, review campaign, and SMTP package in the store. Enter the code at checkout and get instant savings with full 60-day replacement cover.
+                </p>
 
-            <div className="lg:col-span-5">
-              <div className="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 space-y-4">
-                <span className="text-xs font-semibold text-slate-400 block">
-                  Checkout promo code
-                </span>
-                <div className="flex items-center justify-between gap-3 bg-[#0B1120] border border-slate-700 rounded-xl px-4 py-3">
-                  <span className="font-mono text-2xl font-bold tracking-widest text-emerald-400">
-                    GOLF20
-                  </span>
+                <div className="pt-2 flex flex-wrap items-center gap-3">
                   <button
                     type="button"
-                    onClick={handleCopy}
-                    className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                    onClick={onViewDeals}
+                    className="btn-sheen group inline-flex items-center space-x-2 px-6 py-3.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm hover:-translate-y-0.5 transition-all cursor-pointer shadow-lg shadow-emerald-500/20"
                   >
-                    {copied ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>Copied</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>Copy code</span>
-                      </>
-                    )}
+                    <span>Shop with 20% Off</span>
+                    <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
                   </button>
                 </div>
-                <p className="text-xs text-slate-400 leading-relaxed">
-                  Works with Crypto, Skrill, and Bank Transfer checkout. No minimum spend required.
-                </p>
+              </div>
+
+              <div className="lg:col-span-5">
+                <div className="animate-float-subtle bg-slate-900/90 border border-slate-800 hover:border-emerald-500/40 transition-colors rounded-2xl p-6 space-y-4 shadow-xl">
+                  <span className="text-xs font-semibold text-slate-400 block">
+                    Checkout promo code
+                  </span>
+                  <div className="flex items-center justify-between gap-3 bg-[#0B1120] border border-emerald-500/30 rounded-xl px-4 py-3">
+                    <span className="font-mono text-2xl font-bold tracking-widest text-emerald-400">
+                      GOLF20
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopy}
+                      className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-emerald-600 text-white text-xs font-bold transition-colors cursor-pointer"
+                    >
+                      {copied ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-300" />
+                          <span>Copied</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Copy code</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <p className="text-xs text-slate-400 leading-relaxed">
+                    Works with Crypto, Skrill, and Bank Transfer checkout. No minimum spend required.
+                  </p>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        </ScrollReveal>
       </div>
     </section>
   );

@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Product, ProductVariant } from '../types';
 import { AppRoute } from '../utils/navigation';
 import { ProductCard } from '../components/ProductCard';
+import { ScrollReveal } from '../components/ScrollReveal';
 import { Search, ChevronRight, ChevronLeft } from 'lucide-react';
 
 interface ShopPageProps {
@@ -209,14 +210,20 @@ export const ShopPage: React.FC<ShopPageProps> = ({
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {paginatedProducts.map((product) => (
-              <ProductCard
+            {paginatedProducts.map((product, idx) => (
+              <ScrollReveal
                 key={product.id}
-                product={product}
-                onViewDetails={(p) => onNavigate({ page: 'product', productId: p.id })}
-                onAddToCart={onAddToCart}
-                onBuyNow={onBuyNow}
-              />
+                variant="up"
+                delay={(idx % 4) * 55}
+                className="h-full"
+              >
+                <ProductCard
+                  product={product}
+                  onViewDetails={(p) => onNavigate({ page: 'product', productId: p.id })}
+                  onAddToCart={onAddToCart}
+                  onBuyNow={onBuyNow}
+                />
+              </ScrollReveal>
             ))}
           </div>
         )}

@@ -13,10 +13,10 @@ export const FloatingContactWidget: React.FC = () => {
   return (
     <aside
       aria-label="Direct Instant Contact Channels"
-      className="fixed bottom-6 right-5 sm:bottom-7 sm:right-6 z-40 flex flex-col items-end gap-3 pointer-events-auto"
+      className="fixed bottom-6 right-5 sm:bottom-7 sm:right-6 z-40 flex flex-col items-end gap-3.5 pointer-events-auto"
     >
       {/* Telegram */}
-      <div className="relative flex items-center justify-end">
+      <div className="relative flex items-center justify-end animate-float-subtle">
         <div
           className={`absolute right-full mr-3 px-3.5 py-2 rounded-xl bg-[#0B1120] text-white border border-slate-800 shadow-xl transition-all duration-150 pointer-events-none whitespace-nowrap hidden sm:flex flex-col items-end text-right ${
             hoveredButton === 'telegram'
@@ -28,6 +28,11 @@ export const FloatingContactWidget: React.FC = () => {
           <span className="text-[10px] text-sky-400 font-medium">Instant order support</span>
         </div>
 
+        <span
+          aria-hidden="true"
+          className="absolute inset-0 rounded-2xl bg-[#029be5]/40 animate-pulse-ring pointer-events-none"
+        />
+
         <a
           href={telegramUrl}
           target="_blank"
@@ -35,7 +40,7 @@ export const FloatingContactWidget: React.FC = () => {
           onMouseEnter={() => setHoveredButton('telegram')}
           onMouseLeave={() => setHoveredButton(null)}
           aria-label="Contact support on Telegram @Go2Rapid"
-          className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-[#029be5] hover:bg-[#0288d1] text-white flex items-center justify-center border-2 border-white shadow-lg shadow-sky-500/30 transition-all duration-200 hover:scale-105 active:scale-95"
+          className="relative w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-[#029be5] hover:bg-[#0288d1] text-white flex items-center justify-center border-2 border-white shadow-lg shadow-sky-500/30 transition-all duration-200 hover:scale-108 active:scale-95"
         >
           <svg
             viewBox="0 0 24 24"
@@ -48,7 +53,10 @@ export const FloatingContactWidget: React.FC = () => {
       </div>
 
       {/* WhatsApp */}
-      <div className="relative flex items-center justify-end">
+      <div
+        style={{ animationDelay: '1.1s' }}
+        className="relative flex items-center justify-end animate-float-subtle"
+      >
         <div
           className={`absolute right-full mr-3 px-3.5 py-2 rounded-xl bg-[#0B1120] text-white border border-slate-800 shadow-xl transition-all duration-150 pointer-events-none whitespace-nowrap hidden sm:flex flex-col items-end text-right ${
             hoveredButton === 'whatsapp'
@@ -60,6 +68,12 @@ export const FloatingContactWidget: React.FC = () => {
           <span className="text-[10px] text-emerald-400 font-medium">Direct delivery desk</span>
         </div>
 
+        <span
+          aria-hidden="true"
+          style={{ animationDelay: '0.8s' }}
+          className="absolute inset-0 rounded-2xl bg-[#25D366]/40 animate-pulse-ring pointer-events-none"
+        />
+
         <a
           href={whatsappUrl}
           target="_blank"
@@ -67,7 +81,7 @@ export const FloatingContactWidget: React.FC = () => {
           onMouseEnter={() => setHoveredButton('whatsapp')}
           onMouseLeave={() => setHoveredButton(null)}
           aria-label="Contact support on WhatsApp +12534080049"
-          className="w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-[#25D366] hover:bg-[#1ebe5d] text-white flex items-center justify-center border-2 border-white shadow-lg shadow-emerald-500/30 transition-all duration-200 hover:scale-105 active:scale-95"
+          className="relative w-13 h-13 sm:w-14 sm:h-14 rounded-2xl bg-[#25D366] hover:bg-[#1ebe5d] text-white flex items-center justify-center border-2 border-white shadow-lg shadow-emerald-500/30 transition-all duration-200 hover:scale-108 active:scale-95"
         >
           <svg
             viewBox="0 0 24 24"

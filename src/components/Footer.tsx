@@ -1,6 +1,7 @@
 import React from 'react';
 import { AppRoute, routeToPath } from '../utils/navigation';
 import { ShieldCheck } from 'lucide-react';
+import { ScrollReveal } from './ScrollReveal';
 
 interface FooterProps {
   onNavigate: (route: AppRoute) => void;
@@ -16,8 +17,12 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
   };
 
   return (
-    <footer className="bg-[#0B1120] text-slate-300 pt-16 pb-10 border-t border-slate-800/80">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <footer className="relative overflow-hidden bg-[#0B1120] text-slate-300 pt-16 pb-10 border-t border-slate-800/80">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-24 right-1/4 w-72 h-72 rounded-full bg-emerald-500/10 blur-3xl animate-orb-drift"
+      />
+      <ScrollReveal variant="up" className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 pb-12 border-b border-slate-800">
           {/* Brand Column */}
           <div className="lg:col-span-4 space-y-4">
@@ -152,7 +157,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
           <p>© {new Date().getFullYear()} GolfCrater. All rights reserved.</p>
           <p>60-day replacement cover on every verified package.</p>
         </div>
-      </div>
+      </ScrollReveal>
     </footer>
   );
 };
