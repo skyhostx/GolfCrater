@@ -1,4 +1,5 @@
 import { Order } from '../types';
+import { formatUsd } from './discounts';
 
 export const WEBSITE_NAME = 'GolfCrater';
 export const NOTIFICATION_EMAIL = 'onlinespay247@gmail.com';
@@ -104,13 +105,13 @@ export async function sendOrderEmailNotification(
   const orderedItemsSummary = normalizedItems
     .map(
       (it, idx) =>
-        `${idx + 1}. ${it.productName} (${it.variantName}) | Qty: ${it.quantity} | Unit: $${it.unitPrice} | Total: $${it.lineTotal}` +
+        `${idx + 1}. ${it.productName} (${it.variantName}) | Qty: ${it.quantity} | Unit: $${formatUsd(it.unitPrice)} | Total: $${formatUsd(it.lineTotal)}` +
         (it.customRequirements ? ` | Notes: ${it.customRequirements}` : '')
     )
     .join('\n');
 
   const formSubmitOk = await sendViaFormSubmit({
-    _subject: `[${WEBSITE_NAME}] New Order #${order.id} - $${order.total}.00 USD (${totalQuantity} qty) via ${meta.paymentMethodLabel}`,
+    _subject: `[${WEBSITE_NAME}] New Order #${order.id} - $${formatUsd(order.total)} USD (${totalQuantity} qty) via ${meta.paymentMethodLabel}`,
     _replyto: order.buyerEmail,
     'Website Name': WEBSITE_NAME,
     'Website URL': websiteUrl,
@@ -121,9 +122,9 @@ export async function sendOrderEmailNotification(
     'Telegram / WhatsApp': order.contactHandle || 'Not provided',
     'Total Quantity Ordered': `${totalQuantity} item(s)`,
     'Ordered Items (Full Details)': orderedItemsSummary,
-    Subtotal: `$${order.subtotal}.00 USD`,
-    Discount: order.discount > 0 ? `-$${order.discount}.00 USD${meta.promoCode ? ` (Code: ${meta.promoCode})` : ''}` : '$0.00',
-    'Grand Total Paid': `$${order.total}.00 USD`,
+    Subtotal: `$${formatUsd(order.subtotal)} USD`,
+    Discount: order.discount > 0 ? `-$${formatUsd(order.discount)} USD${meta.promoCode ? ` (${meta.promoCode})` : ''}` : '$0.00',
+    'Grand Total Paid': `$${formatUsd(order.total)} USD`,
     'Payment Method': meta.paymentMethodLabel,
     'Payment Details': meta.paymentDetails,
     'Payment Reference / TxID': order.paymentReference || 'N/A',

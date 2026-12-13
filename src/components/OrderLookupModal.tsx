@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Order } from '../types';
 import { PRODUCT_LOGOS } from '../data/productLogos';
+import { formatUsd } from '../utils/discounts';
 import { 
   X, 
   Search, 
@@ -150,7 +151,7 @@ export const OrderLookupModal: React.FC<OrderLookupModalProps> = ({
                     </div>
                     <div className="flex justify-between">
                       <span>Amount Paid:</span>
-                      <span className="font-bold text-slate-900">${foundOrder.total}.00</span>
+                      <span className="font-bold text-slate-900">${formatUsd(foundOrder.total)}</span>
                     </div>
                     <div className="flex justify-between">
                       <span>Delivery Target:</span>
@@ -198,7 +199,7 @@ export const OrderLookupModal: React.FC<OrderLookupModalProps> = ({
                   >
                     <div>
                       <span className="font-mono font-bold text-slate-900">{ord.id}</span>
-                      <span className="text-slate-500 block text-[10px]">{ord.createdAt} • ${ord.total}</span>
+                      <span className="text-slate-500 block text-[10px]">{ord.createdAt} • ${formatUsd(ord.total)}</span>
                     </div>
                     <span className="text-emerald-700 font-bold text-[11px]">{ord.status} →</span>
                   </div>

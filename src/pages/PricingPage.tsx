@@ -100,7 +100,7 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onNavigate }) => {
               Clear pricing, zero setup fees.
             </h1>
             <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-              Every package includes pre-handover checks and 60-day replacement cover. First-time orders qualify for 20% off with code{' '}
+              Every package includes pre-handover checks and 60-day replacement cover. Orders from $51 to $500 receive up to 3% automatic savings, and orders over $500 unlock 10% off with code{' '}
               <span className="font-mono font-bold text-emerald-400">GOLF20</span>.
             </p>
           </div>

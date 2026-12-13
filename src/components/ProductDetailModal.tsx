@@ -29,13 +29,23 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   onAddToCart,
   onBuyNow,
 }) => {
-  if (!product) return null;
-
-  const initialVariant = product.variants.find(v => v.popular) || product.variants[0];
-  const [selectedVariant, setSelectedVariant] = useState<ProductVariant>(initialVariant);
+  const initialVariant = product
+    ? product.variants.find((v) => v.popular) || product.variants[0]
+    : null;
+  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(initialVariant);
   const [customRequirements, setCustomRequirements] = useState('');
   const [addedAnimation, setAddedAnimation] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+
+  React.useEffect(() => {
+    if (product) {
+      setSelectedVariant(product.variants.find((v) => v.popular) || product.variants[0]);
+      setCustomRequirements('');
+      setAddedAnimation(false);
+    }
+  }, [product?.id]);
+
+  if (!product || !selectedVariant) return null;
 
   const handleAddToCart = () => {
     onAddToCart(product, selectedVariant, customRequirements);

@@ -112,9 +112,13 @@ export const ProductCard: React.FC<ProductCardProps> = React.memo(({
             </label>
             <select
               value={selectedVariant.id}
+              onClick={(e) => e.stopPropagation()}
               onChange={(e) => {
                 const found = product.variants.find((v) => v.id === e.target.value);
-                if (found) setSelectedVariant(found);
+                if (found) {
+                  setSelectedVariant(found);
+                  setAddedAnimation(false);
+                }
               }}
               className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-slate-800 focus:border-emerald-500 focus:bg-white focus:outline-hidden cursor-pointer"
             >

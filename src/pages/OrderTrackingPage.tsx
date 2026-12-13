@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Order } from '../types';
 import { AppRoute } from '../utils/navigation';
+import { formatUsd } from '../utils/discounts';
 import { Search, Package, CheckCircle2, ChevronRight } from 'lucide-react';
 
 interface OrderTrackingPageProps {
@@ -113,7 +114,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({
                     : matchingOrder.paymentMethod}
                 </span>
                 <span className="font-mono font-extrabold text-slate-900 tabular-nums">
-                  ${matchingOrder.total}.00
+                  ${formatUsd(matchingOrder.total)}
                 </span>
               </div>
             </div>
@@ -181,7 +182,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({
                   href={`https://wa.me/12534080049?text=${encodeURIComponent(
                     `Hello GolfCrater, I need delivery assistance for Order #${matchingOrder.id} (${
                       matchingOrder.buyerEmail || matchingOrder.customerEmail || 'Customer'
-                    }). Total: $${matchingOrder.total}.00. Status: ${matchingOrder.status}.`
+                    }). Total: $${formatUsd(matchingOrder.total)}. Status: ${matchingOrder.status}.`
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"

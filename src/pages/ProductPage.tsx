@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Product, ProductVariant } from '../types';
+import React, { useState, useEffect } from 'react';
+import { CartItem, Product, ProductVariant } from '../types';
 import { AppRoute } from '../utils/navigation';
 import {
   Star,
@@ -19,13 +19,15 @@ import { getProductLogoUrl } from '../data/productLogos';
 
 interface ProductPageProps {
   product: Product;
+  cartItems?: CartItem[];
   onNavigate: (route: AppRoute) => void;
-  onAddToCart: (product: Product, variant: ProductVariant, customReq?: string) => void;
-  onBuyNow: (product: Product, variant: ProductVariant, customReq?: string) => void;
+  onAddToCart: (product: Product, variant: ProductVariant, customReq?: string, quantity?: number) => void;
+  onBuyNow: (product: Product, variant: ProductVariant, customReq?: string, quantity?: number) => void;
 }
 
 export const ProductPage: React.FC<ProductPageProps> = ({
   product,
+  cartItems = [],
   onNavigate,
   onAddToCart,
   onBuyNow,
@@ -37,16 +39,27 @@ export const ProductPage: React.FC<ProductPageProps> = ({
   const [addedAnimation, setAddedAnimation] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
 
+  useEffect(() => {
+    const nextInitial = product.variants.find((v) => v.popular) || product.variants[0];
+    setSelectedVariant(nextInitial);
+    setQuantity(1);
+    setCustomRequirements('');
+    setAddedAnimation(false);
+  }, [product.id]);
+
+  const handleSelectVariant = (variant: ProductVariant) => {
+    setSelectedVariant(variant);
+    setAddedAnimation(false);
+  };
+
   const handleAddToCart = () => {
-    for (let i = 0; i < quantity; i++) {
-      onAddToCart(product, selectedVariant, customRequirements);
-    }
+    onAddToCart(product, selectedVariant, customRequirements, quantity);
     setAddedAnimation(true);
-    setTimeout(() => setAddedAnimation(false), 2000);
+    setTimeout(() => setAddedAnimation(false), 1800);
   };
 
   const handleBuyNow = () => {
-    onBuyNow(product, selectedVariant, customRequirements);
+    onBuyNow(product, selectedVariant, customRequirements, quantity);
   };
 
   const handleShare = () => {
@@ -259,11 +272,14 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
                   {product.variants.map((variant) => {
                     const isSelected = selectedVariant.id === variant.id;
+                    const inCartQty = cartItems
+                      .filter((ci) => ci.productId === product.id && ci.variant.id === variant.id)
+                      .reduce((sum, ci) => sum + ci.quantity, 0);
                     return (
                       <button
                         key={variant.id}
                         type="button"
-                        onClick={() => setSelectedVariant(variant)}
+                        onClick={() => handleSelectVariant(variant)}
                         className={`p-3.5 rounded-xl text-left border transition-all flex flex-col justify-between cursor-pointer ${
                           isSelected
                             ? 'border-emerald-500 bg-emerald-50/50 ring-2 ring-emerald-500/15'
@@ -274,11 +290,18 @@ export const ProductPage: React.FC<ProductPageProps> = ({
                           <span className="text-xs font-bold text-slate-900 leading-snug">
                             {variant.name}
                           </span>
-                          {variant.popular && (
-                            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-md shrink-0">
-                              Popular
-                            </span>
-                          )}
+                          <div className="flex items-center gap-1 shrink-0">
+                            {inCartQty > 0 && (
+                              <span className="text-[10px] font-bold text-slate-900 bg-amber-100 border border-amber-200 px-1.5 py-0.5 rounded-md">
+                                In cart ×{inCartQty}
+                              </span>
+                            )}
+                            {variant.popular && (
+                              <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-md">
+                                Popular
+                              </span>
+                            )}
+                          </div>
                         </div>
                         <div className="mt-2.5 flex items-center justify-between">
                           <span className="font-mono text-base font-bold text-slate-900 tabular-nums">

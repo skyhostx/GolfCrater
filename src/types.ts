@@ -33,6 +33,7 @@ export interface Product {
 }
 
 export interface CartItem {
+  cartItemId?: string;
   productId: string;
   productName: string;
   productImage: string;
@@ -48,6 +49,9 @@ export interface Order {
   items: CartItem[];
   subtotal: number;
   discount: number;
+  discountPercent?: number;
+  discountSource?: 'none' | 'auto' | 'promo';
+  promoCode?: string;
   total: number;
   buyerEmail: string;
   customerEmail?: string;

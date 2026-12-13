@@ -52,6 +52,10 @@ export const BlogPostPage: React.FC<BlogPostPageProps> = ({
   const [copiedLink, setCopiedLink] = useState(false);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
+  useEffect(() => {
+    setSelectedVariantId(relatedProduct?.variants[0]?.id || '');
+  }, [relatedProduct?.id]);
+
   const currentVariant = useMemo(() => {
     if (!relatedProduct) return null;
     return (

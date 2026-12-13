@@ -1,6 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { CartItem, Order } from '../types';
 import { sendOrderEmailNotification } from '../utils/emailNotifications';
+import {
+  PROMO_CODE,
+  PROMO_DISCOUNT_PERCENT,
+  PROMO_MIN_SUBTOTAL,
+  calculateOrderDiscount,
+  formatUsd,
+} from '../utils/discounts';
 import confetti from 'canvas-confetti';
 import QRCode from 'qrcode';
 import { 
@@ -18,7 +25,8 @@ import {
   AlertCircle,
   Loader2,
   QrCode,
-  Info
+  Info,
+  Tag
 } from 'lucide-react';
 
 export type CryptoCoinKey = 'BSC' | 'TRX' | 'ETH' | 'SOL' | 'BTC' | 'LTC' | 'DOGE';
@@ -227,6 +235,7 @@ interface CheckoutModalProps {
   items: CartItem[];
   discount: number;
   discountCode?: string;
+  onPromoCodeChange?: (code: string) => void;
   onOrderComplete: (order: Order) => void;
 }
 
@@ -234,14 +243,17 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   isOpen,
   onClose,
   items,
-  discount,
-  discountCode,
+  discountCode = '',
+  onPromoCodeChange,
   onOrderComplete,
 }) => {
-  if (!isOpen) return null;
+  const [promoInput, setPromoInput] = useState(discountCode);
+  const [activePromoCode, setActivePromoCode] = useState(discountCode);
 
-  const subtotal = items.reduce((acc, item) => acc + item.variant.price * item.quantity, 0);
-  const total = Math.max(0, subtotal - discount);
+  useEffect(() => {
+    setPromoInput(discountCode);
+    setActivePromoCode(discountCode);
+  }, [discountCode, isOpen]);
 
   // Form states
   const [email, setEmail] = useState('');
@@ -312,6 +324,33 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     };
   }, [paymentMethod, cryptoCoin]);
 
+  if (!isOpen) return null;
+
+  const subtotal = items.reduce((acc, item) => acc + item.variant.price * item.quantity, 0);
+  const totalQuantity = items.reduce((acc, item) => acc + item.quantity, 0);
+  const pricing = calculateOrderDiscount(subtotal, activePromoCode);
+  const effectiveDiscount = pricing.discountAmount;
+  const total = pricing.total;
+
+  const handleApplyPromo = () => {
+    const cleaned = promoInput.trim().toUpperCase();
+    setActivePromoCode(cleaned);
+    const result = calculateOrderDiscount(subtotal, cleaned);
+    onPromoCodeChange?.(result.appliedPromoCode);
+  };
+
+  const handleQuickApplyPromo = () => {
+    setPromoInput(PROMO_CODE);
+    setActivePromoCode(PROMO_CODE);
+    onPromoCodeChange?.(PROMO_CODE);
+  };
+
+  const handleRemovePromo = () => {
+    setPromoInput('');
+    setActivePromoCode('');
+    onPromoCodeChange?.('');
+  };
+
   const copyToClipboard = (text: string, keyName: string) => {
     navigator.clipboard.writeText(text);
     setCopiedKey(keyName);
@@ -374,9 +413,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           hour: '2-digit',
           minute: '2-digit'
         }),
-        items: [...items],
-        subtotal,
-        discount,
+        items: items.map((it) => ({ ...it, variant: { ...it.variant } })),
+        subtotal: pricing.subtotal,
+        discount: effectiveDiscount,
+        discountPercent: pricing.discountPercent,
+        discountSource: pricing.source,
+        promoCode: pricing.appliedPromoCode || undefined,
         total,
         buyerEmail: email,
         customerEmail: email,
@@ -411,7 +453,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       void sendOrderEmailNotification(newOrder, {
         paymentMethodLabel,
         paymentDetails,
-        promoCode: discountCode,
+        promoCode: pricing.appliedPromoCode || (pricing.source === 'auto' ? `AUTO ${pricing.discountPercent}%` : ''),
       });
 
       // Trigger celebration confetti
@@ -427,7 +469,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   const getWhatsAppDeliveryUrl = (order: Order) => {
     const itemsList = order.items
-      .map((it, idx) => `${idx + 1}. ${it.productName} (${it.variant.name}) x${it.quantity} - $${it.variant.price * it.quantity}`)
+      .map(
+        (it, idx) =>
+          `${idx + 1}. ${it.productName} (${it.variant.name}) x${it.quantity} - $${formatUsd(
+            it.variant.price * it.quantity
+          )}`
+      )
       .join('\n');
 
     let paymentDetails = `Payment Method: ${order.paymentMethod.toUpperCase().replace('_', ' ')}`;
@@ -441,6 +488,17 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       paymentDetails += `\nPayment Reference / TxID: ${order.paymentReference}`;
     }
 
+    const discountLine =
+      order.discount > 0
+        ? `Discount${
+            order.promoCode
+              ? ` (${order.promoCode} · ${order.discountPercent || 10}%)`
+              : order.discountPercent
+              ? ` (Auto ${order.discountPercent}%)`
+              : ''
+          }: -$${formatUsd(order.discount)}\n`
+        : '';
+
     const message = `Hello GolfCrater, here are my Order Details for Delivery:
 
 📦 ORDER FULL DETAILS
@@ -453,8 +511,8 @@ ${order.contactHandle ? `Contact Handle: ${order.contactHandle}\n` : ''}Payment 
 PURCHASED ITEMS:
 ${itemsList}
 
-Subtotal: $${order.subtotal}.00
-${order.discount > 0 ? `Discount: -$${order.discount}.00\n` : ''}Grand Total: $${order.total}.00 USD
+Subtotal: $${formatUsd(order.subtotal)}
+${discountLine}Grand Total: $${formatUsd(order.total)} USD
 
 ${paymentDetails}
 Delivery ETA: ${order.deliveryEta}
@@ -558,16 +616,36 @@ Please confirm and arrange delivery!`;
 
                 <div className="space-y-1.5 text-slate-600 text-[11px]">
                   {completedOrder.items.map((it, i) => (
-                    <div key={i} className="flex justify-between">
-                      <span className="truncate max-w-[280px]">{it.productName} ({it.variant.name})</span>
-                      <span className="font-bold text-slate-900">${it.variant.price * it.quantity}</span>
+                    <div key={it.cartItemId || `${it.productId}-${it.variant.id}-${i}`} className="flex justify-between gap-2">
+                      <span className="leading-snug">
+                        <strong className="text-slate-800">{it.productName}</strong> — {it.variant.name} × {it.quantity}
+                      </span>
+                      <span className="font-mono font-bold text-slate-900 shrink-0">
+                        ${formatUsd(it.variant.price * it.quantity)}
+                      </span>
                     </div>
                   ))}
                 </div>
 
-                <div className="pt-2.5 border-t border-slate-200 flex justify-between text-xs font-black text-slate-900">
-                  <span>Grand Total:</span>
-                  <span className="text-emerald-700">${completedOrder.total}.00</span>
+                <div className="pt-2.5 border-t border-slate-200 space-y-1 text-[11px]">
+                  <div className="flex justify-between text-slate-500">
+                    <span>Subtotal:</span>
+                    <span className="font-mono font-semibold text-slate-800">${formatUsd(completedOrder.subtotal)}</span>
+                  </div>
+                  {completedOrder.discount > 0 && (
+                    <div className="flex justify-between text-emerald-700 font-semibold">
+                      <span>
+                        {completedOrder.promoCode
+                          ? `Promo (${completedOrder.promoCode} · ${completedOrder.discountPercent || 10}%):`
+                          : `Automatic Discount (${completedOrder.discountPercent || 0}%):`}
+                      </span>
+                      <span className="font-mono">-${formatUsd(completedOrder.discount)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-xs font-black text-slate-900 pt-1">
+                    <span>Grand Total:</span>
+                    <span className="font-mono text-emerald-700">${formatUsd(completedOrder.total)} USD</span>
+                  </div>
                 </div>
 
                 {completedOrder.paymentReference && (
@@ -624,22 +702,120 @@ Please confirm and arrange delivery!`;
           {!isProcessing && !completedOrder && (
             <form onSubmit={handlePay} className="space-y-6">
               
-              {/* Order Price Summary Header */}
-              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex items-center justify-between">
-                <div>
-                  <span className="text-[11px] uppercase font-bold text-slate-500 block">Total Due:</span>
-                  <span className="text-2xl font-black text-slate-900">${total}.00 USD</span>
-                  {discount > 0 && (
-                    <span className="text-[11px] text-emerald-700 font-bold block">
-                      Includes promotional discount (-${discount}.00)
+              {/* Order Price Summary & Itemized Variants */}
+              <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-3.5">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <span className="text-[11px] uppercase font-bold text-slate-500 block">Total Due:</span>
+                    <span className="font-mono text-2xl font-black text-slate-900 tabular-nums">
+                      ${formatUsd(total)} USD
                     </span>
-                  )}
+                    {effectiveDiscount > 0 ? (
+                      <span className="text-[11px] text-emerald-700 font-bold block mt-0.5">
+                        {pricing.source === 'promo'
+                          ? `Promo ${pricing.appliedPromoCode} (${pricing.discountPercent}% off): -$${formatUsd(effectiveDiscount)}`
+                          : `Automatic discount (${pricing.discountPercent}% off): -$${formatUsd(effectiveDiscount)}`}
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-slate-500 block mt-0.5">
+                        No discount on orders up to $50
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-right text-xs text-slate-500 shrink-0">
+                    <span className="font-bold text-slate-800 block">
+                      {items.length} {items.length === 1 ? 'Package' : 'Packages'} ({totalQuantity} qty)
+                    </span>
+                    <span className="font-mono text-[11px] text-slate-500 block">
+                      Subtotal: ${formatUsd(subtotal)}
+                    </span>
+                    <span className="text-emerald-600 font-semibold block">
+                      Direct handover
+                    </span>
+                  </div>
                 </div>
-                <div className="text-right text-xs text-slate-500">
-                  <span className="font-bold text-slate-800 block">{items.length} Digital Service(s)</span>
-                  <span className="text-emerald-600 font-semibold block">
-                    Direct handover
-                  </span>
+
+                {/* Itemized Product & Variant Breakdown */}
+                <div className="pt-3 border-t border-slate-200/80 space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                  {items.map((it, idx) => (
+                    <div
+                      key={it.cartItemId || `${it.productId}::${it.variant.id}::${idx}`}
+                      className="flex items-start justify-between gap-3 text-xs bg-white px-3 py-2 rounded-xl border border-slate-200/70"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-bold text-slate-900 block leading-snug">
+                          {it.productName}
+                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                          <span className="inline-block text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded-md">
+                            {it.variant.name}
+                          </span>
+                          <span className="font-mono text-[11px] text-slate-500">
+                            ${formatUsd(it.variant.price)} × {it.quantity}
+                          </span>
+                        </div>
+                      </div>
+                      <span className="font-mono text-xs font-bold text-slate-900 shrink-0 tabular-nums">
+                        ${formatUsd(it.variant.price * it.quantity)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Inline Promo Code Box */}
+                <div className="pt-3 border-t border-slate-200/80 space-y-1.5">
+                  <div className="flex items-center justify-between text-[11px]">
+                    <span className="font-semibold text-slate-700 flex items-center gap-1">
+                      <Tag className="w-3 h-3 text-emerald-600" />
+                      <span>Promo Code ({PROMO_DISCOUNT_PERCENT}% off on orders over ${PROMO_MIN_SUBTOTAL})</span>
+                    </span>
+                    {activePromoCode ? (
+                      <button
+                        type="button"
+                        onClick={handleRemovePromo}
+                        className="text-slate-500 hover:text-red-600 font-semibold cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    ) : pricing.isPromoEligible ? (
+                      <button
+                        type="button"
+                        onClick={handleQuickApplyPromo}
+                        className="text-emerald-700 hover:text-emerald-800 font-bold cursor-pointer"
+                      >
+                        Apply {PROMO_CODE} (10% off)
+                      </button>
+                    ) : null}
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={promoInput}
+                      onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                      placeholder={`Enter ${PROMO_CODE} (valid over $${PROMO_MIN_SUBTOTAL})`}
+                      className="flex-1 px-3 py-2 text-xs font-mono uppercase rounded-xl border border-slate-200 bg-white focus:border-emerald-500 focus:outline-hidden text-slate-900 placeholder:normal-case placeholder:font-sans placeholder:text-slate-400"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleApplyPromo}
+                      className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-emerald-600 text-white font-bold text-xs transition-colors cursor-pointer shrink-0"
+                    >
+                      Apply
+                    </button>
+                  </div>
+                  {pricing.promoMessage && (
+                    <p
+                      className={`text-[11px] font-medium ${
+                        pricing.promoStatus === 'applied'
+                          ? 'text-emerald-700'
+                          : pricing.promoStatus === 'ineligible'
+                          ? 'text-amber-700'
+                          : 'text-red-600'
+                      }`}
+                    >
+                      {pricing.promoMessage}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -843,7 +1019,7 @@ Please confirm and arrange delivery!`;
                       </div>
                       <div className="text-right">
                         <span className="text-[10px] uppercase font-bold text-slate-400 block">Amount to Transfer:</span>
-                        <span className="text-base font-black text-emerald-600">${total}.00 USD</span>
+                        <span className="text-base font-black text-emerald-600 font-mono tabular-nums">${formatUsd(total)} USD</span>
                       </div>
                     </div>
 
@@ -959,7 +1135,7 @@ Please confirm and arrange delivery!`;
                         <p className="text-[11px] text-slate-500">Instant Skrill to Skrill transfer with 0 processing delay</p>
                       </div>
                     </div>
-                    <span className="text-xs font-black text-pink-700">${total}.00 USD</span>
+                    <span className="text-xs font-black text-pink-700 font-mono tabular-nums">${formatUsd(total)} USD</span>
                   </div>
 
                   {/* Skrill Details & QR */}
@@ -1018,7 +1194,7 @@ Please confirm and arrange delivery!`;
                         <ol className="list-decimal pl-4 space-y-0.5 text-slate-600">
                           <li>Log in to your <strong>Skrill</strong> account.</li>
                           <li>Click <strong>Send Money</strong> &rarr; <strong>Skrill to Skrill</strong>.</li>
-                          <li>Send <strong>${total}.00 USD</strong> to <strong>{SKRILL_CONFIG.email}</strong>.</li>
+                          <li>Send <strong>${formatUsd(total)} USD</strong> to <strong>{SKRILL_CONFIG.email}</strong>.</li>
                           <li>Paste your Skrill Transaction ID or sender email below.</li>
                         </ol>
                       </div>
@@ -1054,7 +1230,7 @@ Please confirm and arrange delivery!`;
                         <p className="text-[11px] text-slate-500">Official bank accounts for Md Sayrul Islam</p>
                       </div>
                     </div>
-                    <span className="text-xs font-black text-blue-700">${total}.00 USD</span>
+                    <span className="text-xs font-black text-blue-700 font-mono tabular-nums">${formatUsd(total)} USD</span>
                   </div>
 
                   {/* Bank Tab Selectors */}
@@ -1185,7 +1361,7 @@ Please confirm and arrange delivery!`;
                 className="w-full py-4 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm rounded-2xl transition-all shadow-lg shadow-emerald-600/25 flex items-center justify-center space-x-2 cursor-pointer"
               >
                 <Lock className="w-4 h-4 text-white" />
-                <span>Confirm & Submit Order — Pay ${total}.00 USD</span>
+                <span>Confirm & Submit Order — Pay ${formatUsd(total)} USD</span>
                 <ArrowRight className="w-4 h-4 text-white" />
               </button>
 

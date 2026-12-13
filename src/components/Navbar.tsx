@@ -155,10 +155,10 @@ export const Navbar: React.FC<NavbarProps> = ({
       <div className="bg-[#0B1120] text-slate-300 text-xs py-2 px-4 hidden md:block">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
           <div className="flex items-center space-x-2">
-            <span className="text-emerald-400 font-semibold">20% OFF</span>
+            <span className="text-emerald-400 font-semibold">10% OFF ($500+)</span>
             <span className="text-slate-500">|</span>
             <span>
-              Apply code <strong className="font-mono text-white font-semibold tracking-wide">GOLF20</strong> at checkout · 60-day replacement cover
+              Apply code <strong className="font-mono text-white font-semibold tracking-wide">GOLF20</strong> on orders over $500 · Up to 3% auto savings ($51–$500)
             </span>
           </div>
           <div className="flex items-center space-x-5">

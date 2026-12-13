@@ -44,7 +44,7 @@ export const Newsletter: React.FC = () => {
                 <div className="animate-faq-reveal inline-flex items-center space-x-2.5 bg-emerald-50 border border-emerald-200 text-emerald-900 px-5 py-3.5 rounded-xl text-sm font-medium">
                   <Check className="w-4 h-4 text-emerald-600 shrink-0" />
                   <span>
-                    You&rsquo;re subscribed! Use code <strong className="font-mono font-bold">GOLF20</strong> for 20% off.
+                    You&rsquo;re subscribed! Use code <strong className="font-mono font-bold">GOLF20</strong> for 10% off orders over $500.
                   </span>
                 </div>
               ) : (

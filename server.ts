@@ -128,15 +128,16 @@ function buildEmailContent(body: Record<string, unknown>): {
       };
     });
 
+    const fmtUsd = (n: number) => (Number.isFinite(n) ? n : 0).toFixed(2);
     const totalQuantity = items.reduce((sum, it) => sum + it.quantity, 0);
-    const subject = `[${websiteName}] New Order #${orderId} - $${total}.00 USD (${totalQuantity} qty) via ${paymentMethod}`;
+    const subject = `[${websiteName}] New Order #${orderId} - $${fmtUsd(total)} USD (${totalQuantity} qty) via ${paymentMethod}`;
 
     const textItems = items
       .map(
         (it, i) =>
           `${i + 1}. ${it.productName} — ${it.variantName}` +
           (it.category ? ` [${it.category}]` : '') +
-          `\n   Quantity: ${it.quantity} | Unit Price: $${it.unitPrice} | Line Total: $${it.lineTotal}` +
+          `\n   Quantity: ${it.quantity} | Unit Price: $${fmtUsd(it.unitPrice)} | Line Total: $${fmtUsd(it.lineTotal)}` +
           (it.customRequirements ? `\n   Custom Requirements: ${it.customRequirements}` : '')
       )
       .join('\n\n');
@@ -161,9 +162,9 @@ function buildEmailContent(body: Record<string, unknown>): {
       `Payment Method   : ${paymentMethod}`,
       `Payment Details  : ${paymentDetails}`,
       `Reference / TxID : ${paymentReference}`,
-      `Subtotal         : $${subtotal}.00 USD`,
-      discount > 0 ? `Discount         : -$${discount}.00 USD${promoCode ? ` (Code: ${promoCode})` : ''}` : null,
-      `Grand Total      : $${total}.00 USD`,
+      `Subtotal         : $${fmtUsd(subtotal)} USD`,
+      discount > 0 ? `Discount         : -$${fmtUsd(discount)} USD${promoCode ? ` (${promoCode})` : ''}` : null,
+      `Grand Total      : $${fmtUsd(total)} USD`,
       `Delivery SLA     : ${deliveryEta}`,
       `=====================================================`,
     ]
@@ -181,8 +182,8 @@ function buildEmailContent(body: Record<string, unknown>): {
               ${it.customRequirements ? `<br/><span style="color:#0f766e;font-size:11px;">Note: ${escapeHtml(it.customRequirements)}</span>` : ''}
             </td>
             <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:center;font-weight:700;font-size:13px;color:#0f172a;">${it.quantity}</td>
-            <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:right;font-size:13px;color:#334155;">$${it.unitPrice}</td>
-            <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;font-size:13px;color:#059669;">$${it.lineTotal}</td>
+            <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:right;font-size:13px;color:#334155;">$${fmtUsd(it.unitPrice)}</td>
+            <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;font-size:13px;color:#059669;">$${fmtUsd(it.lineTotal)}</td>
           </tr>`
       )
       .join('');
@@ -191,7 +192,7 @@ function buildEmailContent(body: Record<string, unknown>): {
       <div style="font-family:Arial,Helvetica,sans-serif;max-width:680px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
         <div style="background:#0f172a;color:#ffffff;padding:20px 24px;">
           <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#34d399;font-weight:700;">${escapeHtml(websiteName)} — New Order Alert</div>
-          <h2 style="margin:6px 0 0;font-size:20px;">Order #${escapeHtml(orderId)} — $${total}.00 USD</h2>
+          <h2 style="margin:6px 0 0;font-size:20px;">Order #${escapeHtml(orderId)} — $${fmtUsd(total)} USD</h2>
           <div style="margin-top:4px;font-size:12px;color:#cbd5e1;">${escapeHtml(submittedAt)} &bull; <a href="${escapeHtml(websiteUrl)}" style="color:#34d399;text-decoration:none;">${escapeHtml(websiteUrl)}</a></div>
         </div>
         <div style="padding:20px 24px;">
@@ -220,9 +221,9 @@ function buildEmailContent(body: Record<string, unknown>): {
           </table>
 
           <div style="margin-top:16px;padding:14px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;text-align:right;">
-            <div style="font-size:12px;color:#065f46;">Subtotal: $${subtotal}.00 USD</div>
-            ${discount > 0 ? `<div style="font-size:12px;color:#047857;">Discount${promoCode ? ` (${escapeHtml(promoCode)})` : ''}: -$${discount}.00 USD</div>` : ''}
-            <div style="font-size:18px;font-weight:800;color:#064e3b;margin-top:4px;">Grand Total: $${total}.00 USD</div>
+            <div style="font-size:12px;color:#065f46;">Subtotal: $${fmtUsd(subtotal)} USD</div>
+            ${discount > 0 ? `<div style="font-size:12px;color:#047857;">Discount${promoCode ? ` (${escapeHtml(promoCode)})` : ''}: -$${fmtUsd(discount)} USD</div>` : ''}
+            <div style="font-size:18px;font-weight:800;color:#064e3b;margin-top:4px;">Grand Total: $${fmtUsd(total)} USD</div>
           </div>
         </div>
       </div>`;

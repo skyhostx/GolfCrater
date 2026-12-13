@@ -88,11 +88,36 @@ export default function App() {
   const [checkoutModalOpen, setCheckoutModalOpen] = useState(false);
   const [searchModalOpen, setSearchModalOpen] = useState(false);
 
+  const buildCartItemId = (productId: string, variant: ProductVariant, customReq?: string) =>
+    `${productId}::${variant.id}::${variant.name.trim().toLowerCase()}::${(customReq || '').trim().toLowerCase()}`;
+
   // Cart & Orders state persisted in localStorage
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
       const saved = localStorage.getItem('golfcrater_cart');
-      return saved ? JSON.parse(saved) : [];
+      if (!saved) return [];
+      const parsed = JSON.parse(saved);
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .filter(
+          (it): it is CartItem =>
+            Boolean(
+              it &&
+                typeof it.productId === 'string' &&
+                it.variant &&
+                typeof it.variant.id === 'string' &&
+                typeof it.variant.name === 'string' &&
+                typeof it.variant.price === 'number'
+            )
+        )
+        .map((it) => ({
+          ...it,
+          cartItemId:
+            it.cartItemId ||
+            `${it.productId}::${it.variant.id}::${it.variant.name.trim().toLowerCase()}::${(it.customRequirements || '').trim().toLowerCase()}`,
+          variant: { ...it.variant },
+          quantity: Math.max(1, Math.floor(Number(it.quantity) || 1)),
+        }));
     } catch {
       return [];
     }
@@ -226,64 +251,88 @@ export default function App() {
 
   // Cart actions
   const handleAddToCart = useCallback(
-    (product: Product, variant: ProductVariant, customReq?: string) => {
+    (product: Product, variant: ProductVariant, customReq?: string, quantity = 1) => {
       void loadCartDrawer();
       void loadCheckoutModal();
+      const safeQty = Math.max(1, Math.floor(Number(quantity) || 1));
+      const normalizedReq = (customReq || '').trim();
+      const targetLineId = buildCartItemId(product.id, variant, normalizedReq);
+
       setCart((prev) => {
-        const existingIdx = prev.findIndex(
-          (it) => it.productId === product.id && it.variant.id === variant.id
-        );
+        const existingIdx = prev.findIndex((it) => {
+          const itemLineId =
+            it.cartItemId || buildCartItemId(it.productId, it.variant, it.customRequirements);
+          return itemLineId === targetLineId;
+        });
+
         if (existingIdx > -1) {
           const next = [...prev];
           next[existingIdx] = {
             ...next[existingIdx],
-            quantity: next[existingIdx].quantity + 1,
-            customRequirements: customReq || next[existingIdx].customRequirements,
+            cartItemId: targetLineId,
+            quantity: next[existingIdx].quantity + safeQty,
           };
           return next;
         }
+
         return [
           ...prev,
           {
+            cartItemId: targetLineId,
             productId: product.id,
             productName: product.name,
             productImage: product.image,
             category: product.category,
-            variant,
-            quantity: 1,
-            customRequirements: customReq,
+            variant: { ...variant },
+            quantity: safeQty,
+            customRequirements: normalizedReq || undefined,
           },
         ];
       });
-      showToast(`Added ${product.name} (${variant.name}) to cart!`);
+
+      showToast(
+        safeQty > 1
+          ? `Added ${safeQty} × ${product.name} (${variant.name}) to cart!`
+          : `Added ${product.name} (${variant.name}) to cart!`
+      );
     },
     [showToast]
   );
 
-  const handleBuyNow = useCallback((product: Product, variant: ProductVariant, customReq?: string) => {
-    void loadCheckoutModal();
-    setCart((prev) => {
-      const existingIdx = prev.findIndex(
-        (it) => it.productId === product.id && it.variant.id === variant.id
-      );
-      if (existingIdx > -1) {
-        return prev;
-      }
-      return [
-        ...prev,
-        {
-          productId: product.id,
-          productName: product.name,
-          productImage: product.image,
-          category: product.category,
-          variant,
-          quantity: 1,
-          customRequirements: customReq,
-        },
-      ];
-    });
-    setCheckoutModalOpen(true);
-  }, []);
+  const handleBuyNow = useCallback(
+    (product: Product, variant: ProductVariant, customReq?: string, quantity = 1) => {
+      void loadCheckoutModal();
+      const safeQty = Math.max(1, Math.floor(Number(quantity) || 1));
+      const normalizedReq = (customReq || '').trim();
+      const targetLineId = buildCartItemId(product.id, variant, normalizedReq);
+
+      setCart((prev) => {
+        const existingIdx = prev.findIndex((it) => {
+          const itemLineId =
+            it.cartItemId || buildCartItemId(it.productId, it.variant, it.customRequirements);
+          return itemLineId === targetLineId;
+        });
+        if (existingIdx > -1) {
+          return prev;
+        }
+        return [
+          ...prev,
+          {
+            cartItemId: targetLineId,
+            productId: product.id,
+            productName: product.name,
+            productImage: product.image,
+            category: product.category,
+            variant: { ...variant },
+            quantity: safeQty,
+            customRequirements: normalizedReq || undefined,
+          },
+        ];
+      });
+      setCheckoutModalOpen(true);
+    },
+    []
+  );
 
   const handleUpdateCartQuantity = useCallback(
     (index: number, quantity: number) => {
@@ -333,6 +382,8 @@ export default function App() {
         return next;
       });
       setCart([]);
+      setCheckoutDiscount(0);
+      setAppliedPromoCode('');
       try {
         localStorage.setItem('golfcrater_cart', JSON.stringify([]));
       } catch (e) {
@@ -414,6 +465,7 @@ export default function App() {
             />
             <ProductPage
               product={foundProduct}
+              cartItems={cart}
               onNavigate={navigateTo}
               onAddToCart={handleAddToCart}
               onBuyNow={handleBuyNow}
@@ -560,6 +612,8 @@ export default function App() {
             isOpen={cartDrawerOpen}
             onClose={() => setCartDrawerOpen(false)}
             items={cart}
+            initialPromoCode={appliedPromoCode}
+            onPromoCodeChange={setAppliedPromoCode}
             onUpdateQuantity={handleUpdateCartQuantity}
             onRemoveItem={handleRemoveCartItem}
             onClearCart={handleClearCart}
@@ -577,6 +631,7 @@ export default function App() {
             items={cart}
             discount={checkoutDiscount}
             discountCode={appliedPromoCode}
+            onPromoCodeChange={setAppliedPromoCode}
             onOrderComplete={handleOrderCompleted}
           />
         </Suspense>

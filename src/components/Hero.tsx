@@ -164,7 +164,7 @@ export const Hero: React.FC<HeroProps> = ({
                   </h2>
                 </div>
                 <span className="font-mono text-xs font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-1 rounded-lg animate-pulse">
-                  GOLF20 (-20%)
+                  GOLF20 (-10% · $500+)
                 </span>
               </div>
 
