@@ -355,7 +355,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             </button>
 
             <p className="text-center text-[11px] text-slate-500">
-              60-day replacement cover · Crypto, Skrill &amp; Bank Transfer
+              60-day replacement cover · Crypto &amp; Skrill
             </p>
           </div>
         )}

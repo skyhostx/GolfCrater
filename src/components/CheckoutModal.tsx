@@ -1,6 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { CartItem, Order } from '../types';
-import { sendOrderEmailNotification } from '../utils/emailNotifications';
+import {
+  sendOrderEmailNotification,
+  sendCancelledOrderNotification,
+} from '../utils/emailNotifications';
 import {
   PROMO_CODE,
   PROMO_DISCOUNT_PERCENT,
@@ -15,7 +18,6 @@ import {
   Lock, 
   Coins, 
   Wallet,
-  Building2,
   CheckCircle2, 
   Copy, 
   Check, 
@@ -115,115 +117,6 @@ export const CRYPTO_WALLETS: Record<CryptoCoinKey, CryptoWalletInfo> = {
   }
 };
 
-export type BankAccountKey = 'usd_swift' | 'usd_ach' | 'eur' | 'gbp';
-
-export interface BankAccountDetails {
-  id: BankAccountKey;
-  label: string;
-  tag: string;
-  currency: string;
-  accountTitle: string;
-  accountType: string;
-  bankName: string;
-  bankAddress: string;
-  fields: { label: string; value: string; hint?: string }[];
-  partnerBank?: {
-    name: string;
-    address: string;
-    swiftBic?: string;
-  };
-}
-
-export const BANK_ACCOUNTS: Record<BankAccountKey, BankAccountDetails> = {
-  usd_swift: {
-    id: 'usd_swift',
-    label: 'USD (SWIFT International)',
-    tag: 'Global Wire',
-    currency: 'USD',
-    accountTitle: 'Md Sayrul Islam',
-    accountType: 'Checking (Current)',
-    bankName: 'Clear Bank',
-    bankAddress: 'Borough Yards, 13 Dirty Lane, London, SE1 9PA, UK',
-    fields: [
-      { label: 'Account Title', value: 'Md Sayrul Islam' },
-      { label: 'Account Type', value: 'Checking (Current)' },
-      { label: 'Currency', value: 'USD' },
-      { label: 'IBAN', value: 'GB77 CLRB 0428 1200 0776 25' },
-      { label: 'SWIFT/BIC', value: 'CLRBGB22XXX', hint: 'Only used for international SWIFT transfers' },
-      { label: 'Sort Code', value: '042812' },
-      { label: 'Bank Name', value: 'Clear Bank' },
-      { label: 'Bank Address', value: 'Borough Yards, 13 Dirty Lane, London, SE1 9PA, UK' },
-    ],
-    partnerBank: {
-      name: 'JPMorgan Chase Bank, N.A.',
-      address: 'New York, USA',
-      swiftBic: 'CHASUS33'
-    }
-  },
-  usd_ach: {
-    id: 'usd_ach',
-    label: 'USD (USA Domestic ACH & Wire)',
-    tag: 'US Domestic',
-    currency: 'USD',
-    accountTitle: 'Md Sayrul Islam',
-    accountType: 'Checking',
-    bankName: 'JP Morgan Chase NA',
-    bankAddress: '270 Park Avenue, New York, NY 10017, US',
-    fields: [
-      { label: 'Account Title', value: 'Md Sayrul Islam' },
-      { label: 'Account Type', value: 'Checking' },
-      { label: 'Currency', value: 'USD' },
-      { label: 'Account Number', value: '30000002977421' },
-      { label: 'Routing Number (ACH)', value: '028000024', hint: 'Only used for U.S. domestic ACH transfers' },
-      { label: 'Routing Number (Wire)', value: '021000021', hint: 'Only used for U.S. domestic wire transfers' },
-      { label: 'Bank Name', value: 'JP Morgan Chase NA' },
-      { label: 'Bank Address', value: '270 Park Avenue, New York, NY 10017, US' },
-    ]
-  },
-  eur: {
-    id: 'eur',
-    label: 'EUR (Europe SEPA / Clear Bank)',
-    tag: 'Euro Zone',
-    currency: 'EUR',
-    accountTitle: 'Md Sayrul Islam',
-    accountType: 'Checking (Current)',
-    bankName: 'Clear Bank (Based in GB)',
-    bankAddress: '133 Houndsditch, LONDON, EC3A 7BX',
-    fields: [
-      { label: 'Name / Account Title', value: 'Md Sayrul Islam' },
-      { label: 'Currency', value: 'EUR' },
-      { label: 'IBAN', value: 'GB36CLRB04281271577257' },
-      { label: 'BIC / SWIFT Code', value: 'CLRBGB22XXX' },
-      { label: 'Account Number', value: '71577257' },
-      { label: 'Sort Code', value: '042812' },
-      { label: 'Bank Name', value: 'Clear Bank (Based in GB)' },
-      { label: 'Bank Address', value: '133 Houndsditch, LONDON, EC3A 7BX' },
-      { label: 'Account Type', value: 'Checking (Current)' },
-    ]
-  },
-  gbp: {
-    id: 'gbp',
-    label: 'GBP (UK Faster Payments / Clear Bank)',
-    tag: 'UK Domestic',
-    currency: 'GBP',
-    accountTitle: 'Md Sayrul Islam',
-    accountType: 'Checking (Current)',
-    bankName: 'Clear Bank (Based in GB)',
-    bankAddress: '133 Houndsditch, LONDON, EC3A 7BX',
-    fields: [
-      { label: 'Name / Account Title', value: 'Md Sayrul Islam' },
-      { label: 'Currency', value: 'GBP' },
-      { label: 'IBAN', value: 'GB73CLRB04097200937068' },
-      { label: 'BIC / SWIFT Code', value: 'CLRBGB22XXX' },
-      { label: 'Account Number', value: '00937068' },
-      { label: 'Sort Code', value: '040972' },
-      { label: 'Bank Name', value: 'Clear Bank (Based in GB)' },
-      { label: 'Bank Address', value: '133 Houndsditch, LONDON, EC3A 7BX' },
-      { label: 'Account Type', value: 'Checking (Current)' },
-    ]
-  }
-};
-
 export const SKRILL_CONFIG = {
   email: 'onlinespay247@gmail.com',
   name: 'Md Sayrul Islam / GolfCrater',
@@ -260,8 +153,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [telegramHandle, setTelegramHandle] = useState('');
   const [targetNotes, setTargetNotes] = useState('');
 
-  // 1st: Crypto Gateways, 2nd: Skrill E-Wallet, 3rd: Bank Transfer
-  const [paymentMethod, setPaymentMethod] = useState<'crypto' | 'skrill' | 'bank_transfer'>('crypto');
+  // 1st: Crypto Gateways, 2nd: Skrill E-Wallet
+  const [paymentMethod, setPaymentMethod] = useState<'crypto' | 'skrill'>('crypto');
   
   // Crypto selection
   const [cryptoCoin, setCryptoCoin] = useState<CryptoCoinKey>('BSC');
@@ -269,10 +162,6 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
 
   // Skrill details
   const [skrillReference, setSkrillReference] = useState('');
-
-  // Bank transfer selection
-  const [bankTab, setBankTab] = useState<BankAccountKey>('usd_swift');
-  const [bankTransferRef, setBankTransferRef] = useState('');
 
   // QR Code data URL state
   const [qrCodeUrl, setQrCodeUrl] = useState<string>('');
@@ -283,6 +172,17 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   const [completedOrder, setCompletedOrder] = useState<Order | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [formError, setFormError] = useState('');
+
+  // Track completion / cancellation to send incomplete-order alert exactly once
+  const hasSubmittedOrderRef = useRef(false);
+  const hasSentCancelledRef = useRef(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      hasSubmittedOrderRef.current = false;
+      hasSentCancelledRef.current = false;
+    }
+  }, [isOpen]);
 
   // Generate genuine high-resolution QR code whenever crypto coin or method changes
   useEffect(() => {
@@ -324,13 +224,129 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     };
   }, [paymentMethod, cryptoCoin]);
 
-  if (!isOpen) return null;
-
   const subtotal = items.reduce((acc, item) => acc + item.variant.price * item.quantity, 0);
   const totalQuantity = items.reduce((acc, item) => acc + item.quantity, 0);
   const pricing = calculateOrderDiscount(subtotal, activePromoCode);
   const effectiveDiscount = pricing.discountAmount;
   const total = pricing.total;
+
+  const latestCheckoutSnapshotRef = useRef({
+    items,
+    subtotal: pricing.subtotal,
+    discount: effectiveDiscount,
+    total,
+    email,
+    telegramHandle,
+    targetNotes,
+    paymentMethod,
+    cryptoCoin,
+    txHash,
+    skrillReference,
+    promoCode:
+      pricing.appliedPromoCode ||
+      promoInput.trim().toUpperCase() ||
+      (pricing.source === 'auto' ? `AUTO ${pricing.discountPercent}%` : ''),
+    isProcessing,
+    completedOrder,
+  });
+
+  latestCheckoutSnapshotRef.current = {
+    items,
+    subtotal: pricing.subtotal,
+    discount: effectiveDiscount,
+    total,
+    email,
+    telegramHandle,
+    targetNotes,
+    paymentMethod,
+    cryptoCoin,
+    txHash,
+    skrillReference,
+    promoCode:
+      pricing.appliedPromoCode ||
+      promoInput.trim().toUpperCase() ||
+      (pricing.source === 'auto' ? `AUTO ${pricing.discountPercent}%` : ''),
+    isProcessing,
+    completedOrder,
+  };
+
+  const dispatchCancelledOrderAlert = (reason: string, useBeacon = false) => {
+    const snap = latestCheckoutSnapshotRef.current;
+    if (
+      hasSubmittedOrderRef.current ||
+      hasSentCancelledRef.current ||
+      snap.isProcessing ||
+      snap.completedOrder ||
+      !snap.items ||
+      snap.items.length === 0
+    ) {
+      return;
+    }
+
+    hasSentCancelledRef.current = true;
+
+    const paymentMethodLabel =
+      snap.paymentMethod === 'crypto'
+        ? `Cryptocurrency (${CRYPTO_WALLETS[snap.cryptoCoin].name} - ${snap.cryptoCoin})`
+        : 'Skrill E-Wallet';
+
+    const paymentDetails =
+      snap.paymentMethod === 'crypto'
+        ? `Selected Coin/Network: ${CRYPTO_WALLETS[snap.cryptoCoin].network}\nDeposit Wallet: ${CRYPTO_WALLETS[snap.cryptoCoin].address}\nPayment Status: Not completed (Cancelled before payment)`
+        : `Merchant Skrill Email: ${SKRILL_CONFIG.email}\nPayment Status: Not completed (Cancelled before payment)`;
+
+    const partialReference =
+      snap.paymentMethod === 'crypto' ? snap.txHash : snap.skrillReference;
+
+    void sendCancelledOrderNotification(
+      {
+        items: snap.items,
+        subtotal: snap.subtotal,
+        discount: snap.discount,
+        total: snap.total,
+        buyerEmail: snap.email,
+        contactHandle: snap.telegramHandle,
+        targetNotes: snap.targetNotes,
+        paymentMethodLabel,
+        paymentDetails,
+        paymentReference: partialReference,
+        promoCode: snap.promoCode,
+        cancelReason: reason,
+      },
+      { useBeacon }
+    );
+  };
+
+  const handleCloseOrCancel = (reason: string) => {
+    dispatchCancelledOrderAlert(reason, false);
+    onClose();
+  };
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handlePageHide = () => {
+      dispatchCancelledOrderAlert(
+        'Customer left or closed the page during checkout without completing payment',
+        true
+      );
+    };
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        handleCloseOrCancel('Customer closed checkout with Escape key without completing payment');
+      }
+    };
+
+    window.addEventListener('pagehide', handlePageHide);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('pagehide', handlePageHide);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen]);
+
+  if (!isOpen) return null;
 
   const handleApplyPromo = () => {
     const cleaned = promoInput.trim().toUpperCase();
@@ -378,11 +394,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       return;
     }
 
-    if (paymentMethod === 'bank_transfer' && !bankTransferRef.trim()) {
-      setFormError('Please enter your Bank Transfer Reference, Sender Account Name, or Wire Ref.');
-      return;
-    }
-
+    hasSubmittedOrderRef.current = true;
     setIsProcessing(true);
     setProcessingStep(1);
 
@@ -399,10 +411,8 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       setIsProcessing(false);
       const randomId = 'GC-' + Math.floor(10000 + Math.random() * 90000);
       
-      const referenceValue = 
-        paymentMethod === 'crypto' ? txHash.trim() :
-        paymentMethod === 'skrill' ? skrillReference.trim() :
-        bankTransferRef.trim();
+      const referenceValue =
+        paymentMethod === 'crypto' ? txHash.trim() : skrillReference.trim();
 
       const newOrder: Order = {
         id: randomId,
@@ -426,7 +436,6 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         paymentMethod,
         cryptoCurrency: paymentMethod === 'crypto' ? cryptoCoin : undefined,
         paymentReference: referenceValue,
-        bankAccountType: paymentMethod === 'bank_transfer' ? BANK_ACCOUNTS[bankTab].label : undefined,
         status: 'Processing',
         deliveryEta: '1 - 3 Hours to Email',
         accessCredentialsOrNotes: `Order #${randomId} confirmed. Verification handshake passed. Encrypted credentials docket prepared for ${email}. Support dispatch notified.`
@@ -435,16 +444,12 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       const paymentMethodLabel =
         paymentMethod === 'crypto'
           ? `Cryptocurrency (${CRYPTO_WALLETS[cryptoCoin].name} - ${cryptoCoin})`
-          : paymentMethod === 'skrill'
-          ? 'Skrill E-Wallet'
-          : `Bank Transfer (${BANK_ACCOUNTS[bankTab].label})`;
+          : 'Skrill E-Wallet';
 
       const paymentDetails =
         paymentMethod === 'crypto'
           ? `Coin/Network: ${CRYPTO_WALLETS[cryptoCoin].network}\nDeposit Wallet: ${CRYPTO_WALLETS[cryptoCoin].address}\nTxID / Hash: ${txHash.trim()}`
-          : paymentMethod === 'skrill'
-          ? `Merchant Skrill Email: ${SKRILL_CONFIG.email}\nSender Email / Skrill Ref: ${skrillReference.trim()}`
-          : `Account Option: ${BANK_ACCOUNTS[bankTab].label}\nBeneficiary: Md Sayrul Islam\nWire / Transfer Ref: ${bankTransferRef.trim()}`;
+          : `Merchant Skrill Email: ${SKRILL_CONFIG.email}\nSender Email / Skrill Ref: ${skrillReference.trim()}`;
 
       setCompletedOrder(newOrder);
       onOrderComplete(newOrder);
@@ -454,6 +459,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         paymentMethodLabel,
         paymentDetails,
         promoCode: pricing.appliedPromoCode || (pricing.source === 'auto' ? `AUTO ${pricing.discountPercent}%` : ''),
+        targetNotes: targetNotes.trim(),
       });
 
       // Trigger celebration confetti
@@ -523,7 +529,6 @@ Please confirm and arrange delivery!`;
   };
 
   const selectedCrypto = CRYPTO_WALLETS[cryptoCoin];
-  const selectedBank = BANK_ACCOUNTS[bankTab];
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-6 animate-in fade-in duration-200">
@@ -549,7 +554,10 @@ Please confirm and arrange delivery!`;
           </div>
 
           <button
-            onClick={onClose}
+            type="button"
+            onClick={() =>
+              handleCloseOrCancel('Customer closed checkout modal without completing payment')
+            }
             className="p-2 text-slate-400 hover:text-slate-900 hover:bg-slate-200/70 rounded-xl transition-colors cursor-pointer"
             aria-label="Close checkout"
           >
@@ -610,7 +618,6 @@ Please confirm and arrange delivery!`;
                   <span className="uppercase text-emerald-700">
                     {completedOrder.paymentMethod === 'crypto' && `Crypto (${completedOrder.cryptoCurrency})`}
                     {completedOrder.paymentMethod === 'skrill' && 'Skrill E-Wallet'}
-                    {completedOrder.paymentMethod === 'bank_transfer' && `Bank Transfer (${completedOrder.bankAccountType})`}
                   </span>
                 </div>
 
@@ -868,14 +875,14 @@ Please confirm and arrange delivery!`;
                 </div>
               </div>
 
-              {/* Payment Method Selector (1st: Crypto, 2nd: Skrill, 3rd: Bank Transfer) */}
+              {/* Payment Method Selector (1st: Crypto, 2nd: Skrill) */}
               <div className="space-y-3">
                 <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
                   <span className="w-5 h-5 rounded-full bg-slate-900 text-white text-[10px] flex items-center justify-center font-bold">2</span>
                   Select Payment Gateway
                 </h4>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {/* 1st: Crypto Gateways */}
                   <button
                     type="button"
@@ -931,35 +938,6 @@ Please confirm and arrange delivery!`;
                     </div>
                     <p className="text-[11px] text-slate-500">
                       Direct transfer to onlinespay247@gmail.com
-                    </p>
-                  </button>
-
-                  {/* 3rd: Bank Transfer */}
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('bank_transfer')}
-                    className={`p-3.5 rounded-2xl border text-left transition-all cursor-pointer relative overflow-hidden ${
-                      paymentMethod === 'bank_transfer'
-                        ? 'border-emerald-500 bg-emerald-50/50 ring-2 ring-emerald-500/20 shadow-xs'
-                        : 'border-slate-200 bg-white hover:bg-slate-50'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between mb-1.5">
-                      <div className="flex items-center space-x-2">
-                        <div className="w-8 h-8 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center">
-                          <Building2 className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-blue-700 block">3rd Method</span>
-                          <span className="text-xs font-extrabold text-slate-900 block">Bank Transfer</span>
-                        </div>
-                      </div>
-                      {paymentMethod === 'bank_transfer' && (
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                      )}
-                    </div>
-                    <p className="text-[11px] text-slate-500">
-                      SWIFT, USA ACH / Wire, EUR SEPA, UK GBP Clear Bank
                     </p>
                   </button>
                 </div>
@@ -1217,137 +1195,6 @@ Please confirm and arrange delivery!`;
                 </div>
               )}
 
-              {/* GATEWAY 3: Bank Transfer View */}
-              {paymentMethod === 'bank_transfer' && (
-                <div className="p-4 sm:p-5 rounded-2xl bg-blue-50/40 border border-blue-200/80 space-y-4">
-                  <div className="flex items-center justify-between pb-2 border-b border-blue-100">
-                    <div className="flex items-center space-x-2">
-                      <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center">
-                        <Building2 className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <h5 className="text-xs font-extrabold text-slate-900">Direct Bank Transfer</h5>
-                        <p className="text-[11px] text-slate-500">Official bank accounts for Md Sayrul Islam</p>
-                      </div>
-                    </div>
-                    <span className="text-xs font-black text-blue-700 font-mono tabular-nums">${formatUsd(total)} USD</span>
-                  </div>
-
-                  {/* Bank Tab Selectors */}
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                    {(Object.keys(BANK_ACCOUNTS) as BankAccountKey[]).map((bKey) => {
-                      const b = BANK_ACCOUNTS[bKey];
-                      const isSelected = bankTab === bKey;
-                      return (
-                        <button
-                          key={bKey}
-                          type="button"
-                          onClick={() => setBankTab(bKey)}
-                          className={`p-2.5 rounded-xl border text-center transition-all cursor-pointer ${
-                            isSelected
-                              ? 'bg-blue-600 text-white border-blue-600 font-bold shadow-xs'
-                              : 'bg-white text-slate-700 hover:bg-slate-100 border-slate-200 font-medium'
-                          }`}
-                        >
-                          <span className="text-xs block truncate">{b.currency} Account</span>
-                          <span className="text-[10px] opacity-80 block truncate">{b.tag}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Account Details Box */}
-                  <div className="bg-white p-4 sm:p-5 rounded-2xl border border-blue-100 shadow-xs space-y-3">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-100">
-                      <div>
-                        <span className="text-xs font-black text-slate-900">{selectedBank.label}</span>
-                        <span className="text-[11px] text-slate-500 block">Bank: {selectedBank.bankName}</span>
-                      </div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200">
-                        {selectedBank.currency}
-                      </span>
-                    </div>
-
-                    {/* Dynamic Fields Grid with Copy Buttons */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-                      {selectedBank.fields.map((f, idx) => (
-                        <div key={idx} className="p-2.5 bg-slate-50 rounded-xl border border-slate-200/80 flex items-center justify-between gap-2">
-                          <div className="min-w-0 flex-1">
-                            <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block">
-                              {f.label}
-                            </span>
-                            <span className="text-xs font-mono font-bold text-slate-900 block truncate select-all">
-                              {f.value}
-                            </span>
-                            {f.hint && (
-                              <span className="text-[9px] text-amber-700 block mt-0.5">
-                                {f.hint}
-                              </span>
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => copyToClipboard(f.value, `bank_${idx}_${f.label}`)}
-                            className="p-1.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-lg text-xs font-bold transition-colors cursor-pointer shrink-0"
-                            title={`Copy ${f.label}`}
-                          >
-                            {copiedKey === `bank_${idx}_${f.label}` ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-600" />
-                            ) : (
-                              <Copy className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Partner Bank Details if available */}
-                    {selectedBank.partnerBank && (
-                      <div className="p-3 bg-amber-50/70 rounded-xl border border-amber-200 text-xs text-amber-950 space-y-1 mt-2">
-                        <span className="font-bold block text-amber-900 text-[11px]">Partner Bank for this Account:</span>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-amber-800">
-                          <div>
-                            <span className="font-medium text-slate-500">Bank Name: </span>
-                            <span className="font-bold">{selectedBank.partnerBank.name}</span>
-                          </div>
-                          <div>
-                            <span className="font-medium text-slate-500">Location: </span>
-                            <span>{selectedBank.partnerBank.address}</span>
-                          </div>
-                          {selectedBank.partnerBank.swiftBic && (
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium text-slate-500">SWIFT/BIC: </span>
-                              <span className="font-mono font-bold text-slate-900">{selectedBank.partnerBank.swiftBic}</span>
-                              <button
-                                type="button"
-                                onClick={() => copyToClipboard(selectedBank.partnerBank!.swiftBic!, 'partner_swift')}
-                                className="p-1 text-slate-600 hover:text-slate-900 cursor-pointer"
-                              >
-                                {copiedKey === 'partner_swift' ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Transfer Reference input */}
-                  <div>
-                    <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                      Bank Transfer Reference / Sender Account Name / Wire Ref *
-                    </label>
-                    <input
-                      type="text"
-                      value={bankTransferRef}
-                      onChange={(e) => setBankTransferRef(e.target.value)}
-                      placeholder="e.g. John Doe / Wire Ref #12345 / SWIFT ref"
-                      className="w-full text-xs font-mono bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-emerald-500 shadow-xs"
-                    />
-                  </div>
-                </div>
-              )}
-
               {formError && (
                 <div className="p-3.5 bg-red-50 border border-red-200 text-red-700 rounded-xl text-xs flex items-center space-x-2">
                   <AlertCircle className="w-4 h-4 shrink-0 text-red-600" />
@@ -1355,15 +1202,27 @@ Please confirm and arrange delivery!`;
                 </div>
               )}
 
-              {/* Submit Button */}
-              <button
-                type="submit"
-                className="w-full py-4 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm rounded-2xl transition-all shadow-lg shadow-emerald-600/25 flex items-center justify-center space-x-2 cursor-pointer"
-              >
-                <Lock className="w-4 h-4 text-white" />
-                <span>Confirm & Submit Order — Pay ${formatUsd(total)} USD</span>
-                <ArrowRight className="w-4 h-4 text-white" />
-              </button>
+              {/* Submit & Cancel Buttons */}
+              <div className="space-y-2.5">
+                <button
+                  type="submit"
+                  className="w-full py-4 bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-sm rounded-2xl transition-all shadow-lg shadow-emerald-600/25 flex items-center justify-center space-x-2 cursor-pointer"
+                >
+                  <Lock className="w-4 h-4 text-white" />
+                  <span>Confirm & Submit Order — Pay ${formatUsd(total)} USD</span>
+                  <ArrowRight className="w-4 h-4 text-white" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleCloseOrCancel('Customer clicked Cancel Order without completing payment')
+                  }
+                  className="w-full py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs rounded-xl transition-colors cursor-pointer"
+                >
+                  Cancel Order
+                </button>
+              </div>
 
               <div className="text-center text-[11px] text-slate-500 flex items-center justify-center space-x-2 pt-1">
                 <ShieldCheck className="w-4 h-4 text-emerald-600" />

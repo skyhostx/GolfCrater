@@ -173,11 +173,11 @@ export const PricingPage: React.FC<PricingPageProps> = ({ onNavigate }) => {
                 Accepted payment methods
               </h3>
               <p className="text-xs sm:text-sm text-slate-600">
-                Pay securely via crypto, Skrill, or international bank transfer with zero hidden markups.
+                Pay securely via crypto or Skrill with zero hidden markups.
               </p>
             </div>
             <div className="flex flex-wrap gap-2 text-xs font-mono font-semibold text-slate-700">
-              {['BSC (BNB)', 'TRX', 'ETH', 'SOL', 'BTC', 'LTC', 'DOGE', 'Skrill', 'SWIFT / ACH'].map((rail) => (
+              {['BSC (BNB)', 'TRX', 'ETH', 'SOL', 'BTC', 'LTC', 'DOGE', 'Skrill'].map((rail) => (
                 <span key={rail} className="px-3 py-1.5 bg-slate-50 rounded-xl border border-slate-200">
                   {rail}
                 </span>

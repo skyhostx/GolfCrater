@@ -24,7 +24,7 @@ export const FaqPage: React.FC<FaqPageProps> = ({ onNavigate }) => {
     },
     {
       q: 'Which payment methods can I use?',
-      a: 'We accept cryptocurrency (BSC/BNB, TRX, ETH, SOL, BTC, LTC, and DOGE), Skrill (onlinespay247@gmail.com), and bank transfer (UK SWIFT IBAN and US ACH).',
+      a: 'We accept cryptocurrency (BSC/BNB, TRX, ETH, SOL, BTC, LTC, and DOGE) and Skrill (onlinespay247@gmail.com).',
       category: 'Payments',
     },
     {

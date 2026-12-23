@@ -85,7 +85,7 @@ export const PromotionalBanner: React.FC<PromotionalBannerProps> = ({ onViewDeal
                     </button>
                   </div>
                   <p className="text-xs text-slate-400 leading-relaxed">
-                    Valid on orders over $500 (10% off). Orders between $51 and $500 receive up to 3% automatic savings with Crypto, Skrill, or Bank Transfer.
+                    Valid on orders over $500 (10% off). Orders between $51 and $500 receive up to 3% automatic savings with Crypto or Skrill.
                   </p>
                 </div>
               </div>

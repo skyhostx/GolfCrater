@@ -20,7 +20,7 @@ export const HowItWorks: React.FC<HowItWorksProps> = ({ onExploreClick }) => {
       icon: CreditCard,
       title: 'Pay securely',
       description:
-        'Complete checkout via Crypto (BSC, TRX, ETH, SOL, BTC, LTC, DOGE), Skrill, or SWIFT/ACH bank wire.',
+        'Complete checkout via Crypto (BSC, TRX, ETH, SOL, BTC, LTC, DOGE) or Skrill.',
     },
     {
       num: '03',

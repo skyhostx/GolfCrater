@@ -33,7 +33,7 @@ export const AboutPage: React.FC<AboutPageProps> = ({ onNavigate }) => {
     {
       icon: CreditCard,
       title: 'Direct multi-rail checkout',
-      body: 'Pay via USDT, BTC, ETH, SOL, LTC, DOGE, Skrill, or SWIFT/ACH wire with clear totals and no hidden fees.',
+      body: 'Pay via USDT, BTC, ETH, SOL, LTC, DOGE, or Skrill with clear totals and no hidden fees.',
     },
   ];
 

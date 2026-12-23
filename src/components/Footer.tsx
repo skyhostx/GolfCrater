@@ -44,7 +44,6 @@ export const Footer: React.FC<FooterProps> = ({ onNavigate }) => {
             <div className="flex flex-wrap gap-2 pt-1 text-[11px] font-mono text-slate-300">
               <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800">Crypto</span>
               <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800">Skrill</span>
-              <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800">SWIFT / ACH</span>
             </div>
           </div>
 
