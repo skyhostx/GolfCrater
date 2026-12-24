@@ -76,6 +76,47 @@ async function verifySmtpConnection(force = false): Promise<{ state: string; cod
   return { state: smtpVerifyState, code: smtpVerifyCode };
 }
 
+// Persistent strictly sequential Order ID counter (starts at 10 so first real order is GC-11)
+const ORDER_COUNTER_START = 10;
+const ORDER_COUNTER_DIR = path.join(process.cwd(), 'data');
+const ORDER_COUNTER_FILE = path.join(ORDER_COUNTER_DIR, 'order-counter.json');
+
+function loadLastOrderNumber(): number {
+  try {
+    if (fs.existsSync(ORDER_COUNTER_FILE)) {
+      const raw = fs.readFileSync(ORDER_COUNTER_FILE, 'utf-8');
+      const parsed = JSON.parse(raw) as { lastOrderNumber?: unknown };
+      const num = Number(parsed?.lastOrderNumber);
+      if (Number.isInteger(num) && num >= ORDER_COUNTER_START) {
+        return num;
+      }
+    }
+  } catch {
+    // ignore corrupt/missing file and start from base
+  }
+  return ORDER_COUNTER_START;
+}
+
+let lastAllocatedOrderNumber = loadLastOrderNumber();
+
+function allocateNextOrderId(): { number: number; orderId: string } {
+  const nextNumber = Math.max(ORDER_COUNTER_START, lastAllocatedOrderNumber) + 1;
+  lastAllocatedOrderNumber = nextNumber;
+  try {
+    fs.mkdirSync(ORDER_COUNTER_DIR, { recursive: true });
+    const tmpFile = `${ORDER_COUNTER_FILE}.tmp`;
+    fs.writeFileSync(
+      tmpFile,
+      JSON.stringify({ lastOrderNumber: nextNumber, updatedAt: new Date().toISOString() }, null, 2),
+      'utf-8'
+    );
+    fs.renameSync(tmpFile, ORDER_COUNTER_FILE);
+  } catch (err) {
+    console.error('Order counter persistence warning:', err instanceof Error ? err.message : 'Unknown error');
+  }
+  return { number: nextNumber, orderId: `GC-${nextNumber}` };
+}
+
 const regionDisplayNames =
   typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function'
     ? new Intl.DisplayNames(['en'], { type: 'region' })
@@ -686,6 +727,17 @@ async function startServer() {
     const detected = detectCountryFromRequest(req);
     res.setHeader('Cache-Control', 'private, max-age=3600');
     res.json(detected);
+  });
+
+  // Sequential Order ID allocation endpoint (ONLY called when a validated order is placed)
+  app.post('/api/orders/next-id', (req: Request, res: Response) => {
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    if (!checkNotifyRateLimit(clientIp)) {
+      return res.status(429).json({ ok: false, error: 'Too many requests. Please try again shortly.' });
+    }
+    const allocated = allocateNextOrderId();
+    res.setHeader('Cache-Control', 'no-store');
+    return res.json({ ok: true, number: allocated.number, orderId: allocated.orderId });
   });
 
   // Order, Cancelled-Order & Form Submission Email Notification Endpoint

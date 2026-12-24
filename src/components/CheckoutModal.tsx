@@ -6,6 +6,7 @@ import {
   buildFullPackageName,
   buildProductItemUrl,
   detectCustomerCountry,
+  allocateNextOrderId,
 } from '../utils/emailNotifications';
 import {
   PROMO_CODE,
@@ -487,8 +488,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     }, 2000);
   };
 
-  const handlePay = (e: React.FormEvent) => {
+  const handlePay = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isProcessing || hasSubmittedOrderRef.current) return;
     setFormError('');
 
     // If user presses Enter on Step 1 or Step 2, advance instead of submitting early
@@ -524,7 +526,9 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     hasSubmittedOrderRef.current = true;
     setIsProcessing(true);
 
-    const randomId = 'GC-' + Math.floor(10000 + Math.random() * 90000);
+    // Strictly sequential order ID starting at GC-11 (GC-11, GC-12, GC-13...)
+    // Allocated ONLY after validation succeeds for a real placed order
+    const nextOrderId = await allocateNextOrderId();
     const referenceValue =
       paymentMethod === 'crypto' ? txHash.trim() : skrillReference.trim();
 
@@ -543,7 +547,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       .join(' | ');
 
     const newOrder: Order = {
-      id: randomId,
+      id: nextOrderId,
       createdAt: new Date().toLocaleDateString('en-US', {
         year: 'numeric',
         month: 'short',
@@ -571,7 +575,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
       paymentReference: referenceValue,
       status: 'Processing',
       deliveryEta: '1 - 3 Hours to Email',
-      accessCredentialsOrNotes: `Order #${randomId} confirmed for ${customerName.trim()}. Encrypted credentials docket prepared for ${email.trim()}.`,
+      accessCredentialsOrNotes: `Order #${nextOrderId} confirmed for ${customerName.trim()}. Encrypted credentials docket prepared for ${email.trim()}.`,
     };
 
     const paymentMethodLabel =

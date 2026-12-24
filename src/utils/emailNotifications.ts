@@ -44,6 +44,60 @@ export function buildProductItemUrl(productId: string, existingUrl?: string): st
   return `${getWebsiteOrigin()}/product/${encodeURIComponent(cleanId)}`;
 }
 
+const LOCAL_ORDER_COUNTER_KEY = 'golfcrater_last_order_num';
+const ORDER_COUNTER_BASE = 10; // First placed order starts at GC-11
+
+function allocateLocalFallbackOrderId(): string {
+  let nextNum = ORDER_COUNTER_BASE + 1;
+  try {
+    const saved = Number(localStorage.getItem(LOCAL_ORDER_COUNTER_KEY));
+    const current = Number.isInteger(saved) && saved >= ORDER_COUNTER_BASE ? saved : ORDER_COUNTER_BASE;
+    nextNum = current + 1;
+    localStorage.setItem(LOCAL_ORDER_COUNTER_KEY, String(nextNum));
+  } catch {
+    // ignore storage errors
+  }
+  return `GC-${nextNum}`;
+}
+
+/**
+ * Allocates the next strictly sequential Order ID (GC-11, GC-12, GC-13...)
+ * ONLY when an actual order is submitted. Cancelled/abandoned checkouts never call this.
+ */
+export async function allocateNextOrderId(): Promise<string> {
+  try {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), 3500) : null;
+    try {
+      const resp = await fetch('/api/orders/next-id', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{}',
+        signal: controller?.signal,
+      });
+      if (resp.ok) {
+        const data = (await resp.json()) as { ok?: boolean; number?: number; orderId?: string };
+        if (data.ok && typeof data.orderId === 'string' && /^GC-\d+$/.test(data.orderId)) {
+          if (typeof data.number === 'number' && Number.isInteger(data.number)) {
+            try {
+              localStorage.setItem(LOCAL_ORDER_COUNTER_KEY, String(data.number));
+            } catch {
+              // ignore storage errors
+            }
+          }
+          return data.orderId;
+        }
+      }
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  } catch {
+    // fall through to local sequential counter if offline
+  }
+
+  return allocateLocalFallbackOrderId();
+}
+
 // Fast browser timezone -> English country fallback when proxy geo headers are unavailable
 const TIMEZONE_COUNTRY_MAP: Record<string, string> = {
   'Asia/Dhaka': 'Bangladesh',
