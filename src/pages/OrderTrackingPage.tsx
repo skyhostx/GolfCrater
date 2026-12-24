@@ -152,9 +152,11 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({
                 {matchingOrder.items.map((item, idx) => (
                   <div key={idx} className="p-4 flex items-center justify-between gap-4 bg-white">
                     <div>
-                      <h4 className="text-sm font-bold text-slate-900">{item.productName}</h4>
+                      <h4 className="text-sm font-bold text-slate-900">
+                        {item.packageName || `${item.productName} - ${item.variant.name}`}
+                      </h4>
                       <span className="text-xs text-slate-500 block">
-                        {item.variant.name} × {item.quantity}
+                        {item.productName} · {item.variant.name} × {item.quantity}
                       </span>
                       {item.customRequirements && (
                         <span className="text-xs text-emerald-700 block mt-1">
@@ -163,7 +165,7 @@ export const OrderTrackingPage: React.FC<OrderTrackingPageProps> = ({
                       )}
                     </div>
                     <span className="font-mono text-sm font-bold text-slate-900 tabular-nums shrink-0">
-                      ${item.variant.price * item.quantity}
+                      ${formatUsd(item.variant.price * item.quantity)}
                     </span>
                   </div>
                 ))}

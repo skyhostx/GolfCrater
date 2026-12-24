@@ -4,17 +4,144 @@ import { formatUsd } from './discounts';
 export const WEBSITE_NAME = 'GolfCrater';
 export const NOTIFICATION_EMAIL = 'onlinespay247@gmail.com';
 const FORMSUBMIT_AJAX_ENDPOINT = `https://formsubmit.co/ajax/${NOTIFICATION_EMAIL}`;
-const FORMSUBMIT_HTML_ENDPOINT = `https://formsubmit.co/${NOTIFICATION_EMAIL}`;
 
 export interface EmailNotificationResult {
   delivered: boolean;
   needsActivation?: boolean;
-  channel?: 'server' | 'formsubmit' | 'formsubmit-iframe' | 'beacon';
+  channel?: 'server' | 'formsubmit' | 'beacon';
+}
+
+function getWebsiteOrigin(): string {
+  if (typeof window === 'undefined') return 'https://golfcrater.com';
+  const origin = window.location.origin;
+  if (origin && (origin.startsWith('http://') || origin.startsWith('https://'))) {
+    return origin;
+  }
+  return 'https://golfcrater.com';
 }
 
 function getWebsiteUrl(): string {
   if (typeof window === 'undefined') return 'https://golfcrater.com';
-  return window.location.href || window.location.origin || 'https://golfcrater.com';
+  return window.location.href || getWebsiteOrigin();
+}
+
+export function buildFullPackageName(productName: string, variantName: string): string {
+  const cleanProduct = (productName || '').trim();
+  const cleanVariant = (variantName || '').trim();
+  if (!cleanVariant) return cleanProduct || 'Digital Service';
+  if (cleanVariant.toLowerCase().includes(cleanProduct.toLowerCase())) {
+    return cleanVariant;
+  }
+  return `${cleanProduct} - ${cleanVariant}`;
+}
+
+export function buildProductItemUrl(productId: string, existingUrl?: string): string {
+  if (existingUrl && /^https?:\/\//i.test(existingUrl)) {
+    return existingUrl;
+  }
+  const cleanId = (productId || '').trim();
+  if (!cleanId) return getWebsiteOrigin();
+  return `${getWebsiteOrigin()}/product/${encodeURIComponent(cleanId)}`;
+}
+
+// Fast browser timezone -> English country fallback when proxy geo headers are unavailable
+const TIMEZONE_COUNTRY_MAP: Record<string, string> = {
+  'Asia/Dhaka': 'Bangladesh',
+  'Asia/Kolkata': 'India',
+  'Asia/Calcutta': 'India',
+  'Asia/Karachi': 'Pakistan',
+  'Asia/Dubai': 'United Arab Emirates',
+  'Asia/Riyadh': 'Saudi Arabia',
+  'Asia/Singapore': 'Singapore',
+  'Asia/Kuala_Lumpur': 'Malaysia',
+  'Asia/Jakarta': 'Indonesia',
+  'Asia/Manila': 'Philippines',
+  'Asia/Bangkok': 'Thailand',
+  'Asia/Ho_Chi_Minh': 'Vietnam',
+  'Asia/Tokyo': 'Japan',
+  'Asia/Seoul': 'South Korea',
+  'Asia/Shanghai': 'China',
+  'Asia/Hong_Kong': 'Hong Kong',
+  'Europe/London': 'United Kingdom',
+  'Europe/Berlin': 'Germany',
+  'Europe/Paris': 'France',
+  'Europe/Amsterdam': 'Netherlands',
+  'Europe/Madrid': 'Spain',
+  'Europe/Rome': 'Italy',
+  'Europe/Zurich': 'Switzerland',
+  'Europe/Stockholm': 'Sweden',
+  'Europe/Warsaw': 'Poland',
+  'Europe/Istanbul': 'Turkey',
+  'America/New_York': 'United States',
+  'America/Chicago': 'United States',
+  'America/Denver': 'United States',
+  'America/Los_Angeles': 'United States',
+  'America/Phoenix': 'United States',
+  'America/Anchorage': 'United States',
+  'Pacific/Honolulu': 'United States',
+  'America/Toronto': 'Canada',
+  'America/Vancouver': 'Canada',
+  'America/Montreal': 'Canada',
+  'America/Mexico_City': 'Mexico',
+  'America/Sao_Paulo': 'Brazil',
+  'Australia/Sydney': 'Australia',
+  'Australia/Melbourne': 'Australia',
+  'Australia/Brisbane': 'Australia',
+  'Pacific/Auckland': 'New Zealand',
+  'Africa/Lagos': 'Nigeria',
+  'Africa/Johannesburg': 'South Africa',
+  'Africa/Cairo': 'Egypt',
+};
+
+let cachedDetectedCountry: string | null = null;
+
+function detectCountryFromTimezone(): string {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (tz && TIMEZONE_COUNTRY_MAP[tz]) {
+      return TIMEZONE_COUNTRY_MAP[tz];
+    }
+    if (typeof navigator !== 'undefined' && navigator.language) {
+      const parts = navigator.language.split('-');
+      if (parts.length >= 2 && /^[A-Z]{2}$/i.test(parts[1])) {
+        const regionCode = parts[1].toUpperCase();
+        if (typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function') {
+          const dn = new Intl.DisplayNames(['en'], { type: 'region' });
+          const resolved = dn.of(regionCode);
+          if (resolved) return resolved;
+        }
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return '';
+}
+
+export async function detectCustomerCountry(): Promise<string> {
+  if (cachedDetectedCountry !== null) {
+    return cachedDetectedCountry;
+  }
+
+  try {
+    const res = await fetch('/api/geo', {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { country?: string };
+      if (data.country && data.country.trim()) {
+        cachedDetectedCountry = data.country.trim();
+        return cachedDetectedCountry;
+      }
+    }
+  } catch {
+    // fall through to browser timezone fallback
+  }
+
+  const fallback = detectCountryFromTimezone();
+  cachedDetectedCountry = fallback;
+  return fallback;
 }
 
 interface ServerNotifyResponse {
@@ -68,52 +195,10 @@ async function tryServerNotify(
   }
 }
 
-function submitViaHiddenIframe(fields: Record<string, string>): boolean {
-  if (typeof document === 'undefined') return false;
-  try {
-    const frameName = `gc_notify_frame_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
-    const iframe = document.createElement('iframe');
-    iframe.name = frameName;
-    iframe.style.display = 'none';
-    document.body.appendChild(iframe);
-
-    const form = document.createElement('form');
-    form.method = 'POST';
-    form.action = FORMSUBMIT_HTML_ENDPOINT;
-    form.target = frameName;
-    form.style.display = 'none';
-
-    const allFields: Record<string, string> = {
-      _captcha: 'false',
-      _template: 'table',
-      ...fields,
-    };
-
-    Object.entries(allFields).forEach(([key, value]) => {
-      const input = document.createElement('input');
-      input.type = 'hidden';
-      input.name = key;
-      input.value = value;
-      form.appendChild(input);
-    });
-
-    document.body.appendChild(form);
-    form.submit();
-
-    setTimeout(() => {
-      form.remove();
-      iframe.remove();
-    }, 15000);
-
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-async function sendViaFormSubmit(
+// Strictly non-navigating AJAX backup (never creates or submits an HTML form that could redirect)
+async function sendViaFormSubmitAjax(
   fields: Record<string, string>
-): Promise<{ delivered: boolean; needsActivation?: boolean; usedIframe?: boolean }> {
+): Promise<{ delivered: boolean; needsActivation?: boolean }> {
   try {
     const response = await fetch(FORMSUBMIT_AJAX_ENDPOINT, {
       method: 'POST',
@@ -150,12 +235,115 @@ async function sendViaFormSubmit(
       return { delivered: false, needsActivation: true };
     }
   } catch {
-    // Browser fetch blocked by CORS / adblocker -> fall back to hidden-iframe form POST
-    const sent = submitViaHiddenIframe(fields);
-    return { delivered: sent, usedIframe: sent };
+    return { delivered: false };
   }
 
   return { delivered: false };
+}
+
+function normalizeItemsForEmail(items: CartItem[]) {
+  return items.map((it) => {
+    const packageName = it.packageName || buildFullPackageName(it.productName, it.variant.name);
+    const productUrl = buildProductItemUrl(it.productId, it.productUrl);
+    return {
+      productId: it.productId,
+      productName: it.productName,
+      variantName: it.variant.name,
+      packageName,
+      productUrl,
+      category: it.category,
+      quantity: it.quantity,
+      unitPrice: it.variant.price,
+      lineTotal: it.variant.price * it.quantity,
+      customRequirements: it.customRequirements || '',
+    };
+  });
+}
+
+function buildOrderedFormSubmitFields(params: {
+  isCancelled: boolean;
+  subject: string;
+  orderId: string;
+  orderStatus: string;
+  items: ReturnType<typeof normalizeItemsForEmail>;
+  subtotal: number;
+  discount: number;
+  total: number;
+  promoCode?: string;
+  paymentMethodLabel: string;
+  paymentDetails: string;
+  paymentReference: string;
+  customerCountry: string;
+  customerName: string;
+  buyerEmail: string;
+  telegram: string;
+  whatsapp: string;
+  notes: string;
+  cancelReason?: string;
+}): Record<string, string> {
+  const orderItemsText =
+    params.items
+      .map(
+        (it, i) =>
+          `${i + 1}. ${it.productName} (${it.variantName}) x${it.quantity} - $${formatUsd(it.lineTotal)}`
+      )
+      .join('\n') || 'No items listed';
+
+  const packageNameText =
+    params.items
+      .map((it, i) =>
+        params.items.length > 1
+          ? `${i + 1}. ${it.packageName} (Qty: ${it.quantity})`
+          : `${it.packageName} (Qty: ${it.quantity})`
+      )
+      .join('\n') || 'Not specified';
+
+  const uniqueUrls = Array.from(new Set(params.items.map((it) => it.productUrl).filter(Boolean)));
+  const orderItemsUrlText = uniqueUrls.length > 0 ? uniqueUrls.join('\n') : getWebsiteUrl();
+
+  const discountPart =
+    params.discount > 0
+      ? ` | Discount: -$${formatUsd(params.discount)}${params.promoCode ? ` (${params.promoCode})` : ''}`
+      : '';
+
+  const totalPaidText = params.isCancelled
+    ? `$0.00 Paid (Unpaid Order Total: $${formatUsd(params.total)} USD | Subtotal: $${formatUsd(params.subtotal)}${discountPart})`
+    : `$${formatUsd(params.total)} USD (Subtotal: $${formatUsd(params.subtotal)}${discountPart})`;
+
+  const paymentMethodText = params.paymentDetails
+    ? `${params.paymentMethodLabel} | ${params.paymentDetails.replace(/\n+/g, ' | ')}`
+    : params.paymentMethodLabel;
+
+  const itemReqs = params.items
+    .filter((it) => it.customRequirements)
+    .map((it) => `${it.packageName}: ${it.customRequirements}`)
+    .join(' | ');
+
+  const notesParts = [
+    params.notes.trim(),
+    itemReqs ? `Item Requirements: ${itemReqs}` : '',
+    params.isCancelled && params.cancelReason ? `Cancel Reason: ${params.cancelReason}` : '',
+  ].filter(Boolean);
+
+  // Exact 14-field serial order requested by user
+  return {
+    _subject: params.subject,
+    ...(params.buyerEmail.includes('@') ? { _replyto: params.buyerEmail } : {}),
+    Order_ID: params.isCancelled ? 'NOT-COMPLETED (Cancelled at Payment)' : `#${params.orderId}`,
+    Order_Status: params.orderStatus,
+    Order_Items: orderItemsText,
+    Package_Name: packageNameText,
+    Order_Items_URL: orderItemsUrlText,
+    Total_Paid: totalPaidText,
+    Payment_Method: paymentMethodText,
+    'TxHash_/_Ref_ID': params.paymentReference || (params.isCancelled ? 'Not paid / Not entered' : 'N/A'),
+    Customer_Country: params.customerCountry.trim() || 'Not provided',
+    Customer_Name: params.customerName.trim() || 'Not provided',
+    Delivery_Email: params.buyerEmail.trim() || 'Not provided',
+    Telegram: params.telegram.trim() || 'Not provided',
+    Whatsapp: params.whatsapp.trim() || 'Not provided',
+    Notes: notesParts.length > 0 ? notesParts.join('\n') : 'Not provided',
+  };
 }
 
 export interface OrderNotificationMeta {
@@ -163,6 +351,10 @@ export interface OrderNotificationMeta {
   paymentDetails: string;
   promoCode?: string;
   targetNotes?: string;
+  customerName?: string;
+  customerCountry?: string;
+  telegram?: string;
+  whatsapp?: string;
 }
 
 export async function sendOrderEmailNotification(
@@ -172,16 +364,13 @@ export async function sendOrderEmailNotification(
   const websiteUrl = getWebsiteUrl();
   const submittedAt = order.createdAt || new Date().toLocaleString('en-US');
   const totalQuantity = order.items.reduce((sum, it) => sum + it.quantity, 0);
+  const normalizedItems = normalizeItemsForEmail(order.items);
 
-  const normalizedItems = order.items.map((it) => ({
-    productName: it.productName,
-    variantName: it.variant.name,
-    category: it.category,
-    quantity: it.quantity,
-    unitPrice: it.variant.price,
-    lineTotal: it.variant.price * it.quantity,
-    customRequirements: it.customRequirements || '',
-  }));
+  const customerName = (meta.customerName ?? order.customerName ?? '').trim() || 'Not provided';
+  const customerCountry = (meta.customerCountry ?? order.customerCountry ?? '').trim();
+  const telegram = (meta.telegram ?? order.telegram ?? '').trim() || 'Not provided';
+  const whatsapp = (meta.whatsapp ?? order.whatsapp ?? '').trim() || 'Not provided';
+  const notes = (meta.targetNotes ?? order.notes ?? '').trim();
 
   const serverPayload = {
     type: 'order',
@@ -189,9 +378,12 @@ export async function sendOrderEmailNotification(
     websiteUrl,
     submittedAt,
     orderId: order.id,
+    customerName,
+    customerCountry,
     buyerEmail: order.buyerEmail,
-    contactHandle: order.contactHandle || 'Not provided',
-    targetNotes: meta.targetNotes || '',
+    telegram,
+    whatsapp,
+    targetNotes: notes,
     paymentMethod: meta.paymentMethodLabel,
     paymentDetails: meta.paymentDetails,
     paymentReference: order.paymentReference || 'N/A',
@@ -211,40 +403,33 @@ export async function sendOrderEmailNotification(
     return { delivered: false, needsActivation: true, channel: 'server' };
   }
 
-  const orderedItemsSummary = normalizedItems
-    .map(
-      (it, idx) =>
-        `${idx + 1}. ${it.productName} (${it.variantName}) | Qty: ${it.quantity} | Unit: $${formatUsd(it.unitPrice)} | Total: $${formatUsd(it.lineTotal)}` +
-        (it.customRequirements ? ` | Notes: ${it.customRequirements}` : '')
-    )
-    .join('\n');
-
-  const fsRes = await sendViaFormSubmit({
-    _subject: `[${WEBSITE_NAME}] New Order #${order.id} - $${formatUsd(order.total)} USD (${totalQuantity} qty) via ${meta.paymentMethodLabel}`,
-    _replyto: order.buyerEmail,
-    'Order Status': 'Order Submitted / Payment Reference Logged',
-    'Website Name': WEBSITE_NAME,
-    'Website URL': websiteUrl,
-    'Order ID': `#${order.id}`,
-    'Date & Time': submittedAt,
-    'Buyer Email': order.buyerEmail,
-    'Telegram / WhatsApp': order.contactHandle || 'Not provided',
-    'Target Link / Order Instructions': meta.targetNotes || 'Not provided',
-    'Total Quantity Ordered': `${totalQuantity} item(s)`,
-    'Ordered Items (Full Details)': orderedItemsSummary,
-    Subtotal: `$${formatUsd(order.subtotal)} USD`,
-    Discount: order.discount > 0 ? `-$${formatUsd(order.discount)} USD${meta.promoCode ? ` (${meta.promoCode})` : ''}` : '$0.00',
-    'Grand Total Paid': `$${formatUsd(order.total)} USD`,
-    'Payment Method': meta.paymentMethodLabel,
-    'Payment Details': meta.paymentDetails,
-    'Payment Reference / TxID': order.paymentReference || 'N/A',
-    'Delivery SLA': order.deliveryEta,
+  const subject = `[${WEBSITE_NAME}] New Order #${order.id} - $${formatUsd(order.total)} USD (${totalQuantity} qty) via ${meta.paymentMethodLabel}`;
+  const fsFields = buildOrderedFormSubmitFields({
+    isCancelled: false,
+    subject,
+    orderId: order.id,
+    orderStatus: 'Order Submitted / Payment Reference Logged',
+    items: normalizedItems,
+    subtotal: order.subtotal,
+    discount: order.discount,
+    total: order.total,
+    promoCode: meta.promoCode,
+    paymentMethodLabel: meta.paymentMethodLabel,
+    paymentDetails: meta.paymentDetails,
+    paymentReference: order.paymentReference || 'N/A',
+    customerCountry,
+    customerName,
+    buyerEmail: order.buyerEmail,
+    telegram,
+    whatsapp,
+    notes,
   });
 
+  const fsRes = await sendViaFormSubmitAjax(fsFields);
   return {
     delivered: fsRes.delivered,
     needsActivation: fsRes.needsActivation,
-    channel: fsRes.delivered ? (fsRes.usedIframe ? 'formsubmit-iframe' : 'formsubmit') : undefined,
+    channel: fsRes.delivered ? 'formsubmit' : undefined,
   };
 }
 
@@ -253,8 +438,11 @@ export interface CancelledOrderNotificationInput {
   subtotal: number;
   discount: number;
   total: number;
+  customerName: string;
+  customerCountry: string;
   buyerEmail: string;
-  contactHandle: string;
+  telegram: string;
+  whatsapp: string;
   targetNotes: string;
   paymentMethodLabel: string;
   paymentDetails: string;
@@ -280,24 +468,18 @@ export async function sendCancelledOrderNotification(
     minute: '2-digit',
   });
   const totalQuantity = input.items.reduce((sum, it) => sum + it.quantity, 0);
-
-  const normalizedItems = input.items.map((it) => ({
-    productName: it.productName,
-    variantName: it.variant.name,
-    category: it.category,
-    quantity: it.quantity,
-    unitPrice: it.variant.price,
-    lineTotal: it.variant.price * it.quantity,
-    customRequirements: it.customRequirements || '',
-  }));
+  const normalizedItems = normalizeItemsForEmail(input.items);
 
   const serverPayload = {
     type: 'order_cancelled',
     websiteName: WEBSITE_NAME,
     websiteUrl,
     submittedAt,
+    customerName: input.customerName.trim() || 'Not provided',
+    customerCountry: input.customerCountry.trim(),
     buyerEmail: input.buyerEmail.trim(),
-    contactHandle: input.contactHandle.trim() || 'Not provided',
+    telegram: input.telegram.trim() || 'Not provided',
+    whatsapp: input.whatsapp.trim() || 'Not provided',
     targetNotes: input.targetNotes.trim(),
     cancelReason: input.cancelReason,
     paymentMethod: input.paymentMethodLabel,
@@ -322,39 +504,34 @@ export async function sendCancelledOrderNotification(
     };
   }
 
-  const itemsSummary = normalizedItems
-    .map(
-      (it, idx) =>
-        `${idx + 1}. ${it.productName} (${it.variantName}) | Qty: ${it.quantity} | Unit: $${formatUsd(it.unitPrice)} | Total: $${formatUsd(it.lineTotal)}` +
-        (it.customRequirements ? ` | Notes: ${it.customRequirements}` : '')
-    )
-    .join('\n');
-
-  const fsRes = await sendViaFormSubmit({
-    _subject: `[${WEBSITE_NAME}] অর্ডারটি সম্পন্ন হয়নি (Cancelled Order) - $${formatUsd(input.total)} USD (${totalQuantity} qty)`,
-    ...(input.buyerEmail.trim().includes('@') ? { _replyto: input.buyerEmail.trim() } : {}),
-    'Order Status': 'অর্ডারটি সম্পন্ন হয়নি (Order Incomplete / Cancelled Before Payment)',
-    'Cancel Reason': input.cancelReason,
-    'Website Name': WEBSITE_NAME,
-    'Website URL': websiteUrl,
-    'Date & Time': submittedAt,
-    'Buyer Email': input.buyerEmail.trim() || 'Not provided',
-    'Telegram / WhatsApp': input.contactHandle.trim() || 'Not provided',
-    'Target Link / Order Instructions': input.targetNotes.trim() || 'Not provided',
-    'Total Quantity': `${totalQuantity} item(s)`,
-    'Selected Items (Full Details)': itemsSummary,
-    Subtotal: `$${formatUsd(input.subtotal)} USD`,
-    Discount: input.discount > 0 ? `-$${formatUsd(input.discount)} USD${input.promoCode ? ` (${input.promoCode})` : ''}` : '$0.00',
-    'Total Amount (Unpaid)': `$${formatUsd(input.total)} USD`,
-    'Selected Payment Method': input.paymentMethodLabel,
-    'Payment Details': input.paymentDetails,
-    'Payment Reference / TxID': input.paymentReference.trim() || 'Not paid / Not entered',
+  const subject = `[${WEBSITE_NAME}] Order Not Completed (Cancelled at Payment) - $${formatUsd(input.total)} USD (${totalQuantity} qty)`;
+  const fsFields = buildOrderedFormSubmitFields({
+    isCancelled: true,
+    subject,
+    orderId: 'NOT-COMPLETED',
+    orderStatus: 'Order Not Completed (Cancelled After Viewing Payment)',
+    items: normalizedItems,
+    subtotal: input.subtotal,
+    discount: input.discount,
+    total: input.total,
+    promoCode: input.promoCode,
+    paymentMethodLabel: input.paymentMethodLabel,
+    paymentDetails: input.paymentDetails,
+    paymentReference: input.paymentReference.trim() || 'Not paid / Not entered',
+    customerCountry: input.customerCountry,
+    customerName: input.customerName,
+    buyerEmail: input.buyerEmail,
+    telegram: input.telegram,
+    whatsapp: input.whatsapp,
+    notes: input.targetNotes,
+    cancelReason: input.cancelReason,
   });
 
+  const fsRes = await sendViaFormSubmitAjax(fsFields);
   return {
     delivered: fsRes.delivered,
     needsActivation: fsRes.needsActivation,
-    channel: fsRes.delivered ? (fsRes.usedIframe ? 'formsubmit-iframe' : 'formsubmit') : undefined,
+    channel: fsRes.delivered ? 'formsubmit' : undefined,
   };
 }
 
@@ -395,7 +572,7 @@ export async function sendContactFormNotification(
     return { delivered: false, needsActivation: true, channel: 'server' };
   }
 
-  const fsRes = await sendViaFormSubmit({
+  const fsRes = await sendViaFormSubmitAjax({
     _subject: `[${WEBSITE_NAME}] New Form Submission (${input.subject}) from ${input.name || input.email}`,
     _replyto: input.email,
     'Website Name': WEBSITE_NAME,
@@ -412,7 +589,7 @@ export async function sendContactFormNotification(
   return {
     delivered: fsRes.delivered,
     needsActivation: fsRes.needsActivation,
-    channel: fsRes.delivered ? (fsRes.usedIframe ? 'formsubmit-iframe' : 'formsubmit') : undefined,
+    channel: fsRes.delivered ? 'formsubmit' : undefined,
   };
 }
 
@@ -436,7 +613,7 @@ export async function sendNewsletterNotification(email: string): Promise<EmailNo
     return { delivered: false, needsActivation: true, channel: 'server' };
   }
 
-  const fsRes = await sendViaFormSubmit({
+  const fsRes = await sendViaFormSubmitAjax({
     _subject: `[${WEBSITE_NAME}] New Newsletter Subscriber: ${email}`,
     _replyto: email,
     'Website Name': WEBSITE_NAME,
@@ -449,6 +626,6 @@ export async function sendNewsletterNotification(email: string): Promise<EmailNo
   return {
     delivered: fsRes.delivered,
     needsActivation: fsRes.needsActivation,
-    channel: fsRes.delivered ? (fsRes.usedIframe ? 'formsubmit-iframe' : 'formsubmit') : undefined,
+    channel: fsRes.delivered ? 'formsubmit' : undefined,
   };
 }

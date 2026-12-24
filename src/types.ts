@@ -36,6 +36,8 @@ export interface CartItem {
   cartItemId?: string;
   productId: string;
   productName: string;
+  packageName?: string;
+  productUrl?: string;
   productImage: string;
   category: string;
   variant: ProductVariant;
@@ -53,9 +55,14 @@ export interface Order {
   discountSource?: 'none' | 'auto' | 'promo';
   promoCode?: string;
   total: number;
+  customerName?: string;
   buyerEmail: string;
   customerEmail?: string;
+  whatsapp?: string;
+  telegram?: string;
+  customerCountry?: string;
   contactHandle?: string;
+  notes?: string;
   paymentMethod: 'crypto' | 'skrill' | 'bank_transfer' | 'card' | 'paypal' | 'wise';
   cryptoCurrency?: string;
   paymentReference?: string;

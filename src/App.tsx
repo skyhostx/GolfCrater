@@ -14,6 +14,7 @@ import { FloatingContactWidget } from './components/FloatingContactWidget';
 import { CustomCursor } from './components/CustomCursor';
 import { ScrollProgressBar } from './components/ScrollProgressBar';
 import { optimizeImageUrl, preloadImage } from './utils/imageOptimization';
+import { buildFullPackageName, buildProductItemUrl } from './utils/emailNotifications';
 import { Check } from 'lucide-react';
 
 // Lazy-loaded secondary pages & heavy modals to keep initial load ultra-fast
@@ -115,6 +116,8 @@ export default function App() {
           cartItemId:
             it.cartItemId ||
             `${it.productId}::${it.variant.id}::${it.variant.name.trim().toLowerCase()}::${(it.customRequirements || '').trim().toLowerCase()}`,
+          packageName: it.packageName || buildFullPackageName(it.productName, it.variant.name),
+          productUrl: it.productUrl || buildProductItemUrl(it.productId),
           variant: { ...it.variant },
           quantity: Math.max(1, Math.floor(Number(it.quantity) || 1)),
         }));
@@ -183,10 +186,10 @@ export default function App() {
     if ('requestIdleCallback' in window) {
       idleHandle = (window as Window & { requestIdleCallback: (cb: () => void, opts?: { timeout: number }) => number }).requestIdleCallback(
         warmAll,
-        { timeout: 1500 }
+        { timeout: 600 }
       );
     } else {
-      timeoutHandle = setTimeout(warmAll, 700);
+      timeoutHandle = setTimeout(warmAll, 250);
     }
 
     return () => {
@@ -281,6 +284,8 @@ export default function App() {
             cartItemId: targetLineId,
             productId: product.id,
             productName: product.name,
+            packageName: buildFullPackageName(product.name, variant.name),
+            productUrl: buildProductItemUrl(product.id),
             productImage: product.image,
             category: product.category,
             variant: { ...variant },
@@ -321,6 +326,8 @@ export default function App() {
             cartItemId: targetLineId,
             productId: product.id,
             productName: product.name,
+            packageName: buildFullPackageName(product.name, variant.name),
+            productUrl: buildProductItemUrl(product.id),
             productImage: product.image,
             category: product.category,
             variant: { ...variant },
@@ -596,7 +603,7 @@ export default function App() {
       />
 
       {/* Main Page Content Body */}
-      <main key={routeKey} className="flex-1 animate-page-enter">
+      <main className="flex-1">
         <Suspense fallback={<div className="min-h-[60vh] bg-white" />}>
           {renderCurrentPage()}
         </Suspense>

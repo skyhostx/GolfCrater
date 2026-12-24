@@ -1,8 +1,10 @@
 import 'dotenv/config';
 import express, { Request, Response, NextFunction } from 'express';
+import compression from 'compression';
 import path from 'path';
 import fs from 'fs';
 import nodemailer from 'nodemailer';
+import type { Transporter } from 'nodemailer';
 import { PRODUCTS } from './src/data/products';
 import { BLOG_POSTS } from './src/data/blogPostsData';
 
@@ -10,6 +12,66 @@ const PORT = 3000;
 const isProd = process.env.NODE_ENV === 'production';
 const NOTIFICATION_EMAIL = process.env.NOTIFICATION_EMAIL || 'onlinespay247@gmail.com';
 const SITE_NAME = 'GolfCrater';
+
+// Reusable pooled SMTP transporter for instant (1-2s) Gmail / SMTP delivery
+let pooledSmtpTransporter: Transporter | null = null;
+
+function getPooledSmtpTransporter(): Transporter | null {
+  if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
+    return null;
+  }
+  if (!pooledSmtpTransporter) {
+    const smtpPort = Number(process.env.SMTP_PORT || 465);
+    pooledSmtpTransporter = nodemailer.createTransport({
+      pool: true,
+      maxConnections: 5,
+      maxMessages: Infinity,
+      host: process.env.SMTP_HOST || 'smtp.gmail.com',
+      port: smtpPort,
+      secure: smtpPort === 465,
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      socketTimeout: 12000,
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS,
+      },
+    });
+  }
+  return pooledSmtpTransporter;
+}
+
+const regionDisplayNames =
+  typeof Intl !== 'undefined' && typeof Intl.DisplayNames === 'function'
+    ? new Intl.DisplayNames(['en'], { type: 'region' })
+    : null;
+
+function detectCountryFromRequest(req: Request): { code: string; country: string } {
+  const headerKeys = [
+    'cf-ipcountry',
+    'x-appengine-country',
+    'x-vercel-ip-country',
+    'x-country-code',
+    'x-geo-country',
+    'x-client-country',
+  ];
+
+  for (const key of headerKeys) {
+    const raw = req.headers[key];
+    const val = (Array.isArray(raw) ? raw[0] : raw || '').trim().toUpperCase();
+    if (/^[A-Z]{2}$/.test(val) && val !== 'ZZ' && val !== 'XX' && val !== 'T1') {
+      let countryName = val;
+      try {
+        const resolved = regionDisplayNames?.of(val);
+        if (resolved) countryName = resolved;
+      } catch {
+        countryName = val;
+      }
+      return { code: val, country: countryName };
+    }
+  }
+  return { code: '', country: '' };
+}
 
 // Simple in-memory per-IP rate limiter for public notification endpoint
 const notifyRateLimitMap = new Map<string, { count: number; resetAt: number }>();
@@ -73,8 +135,11 @@ function sanitizeHttpUrl(val: unknown): string {
 }
 
 interface NotifyOrderItem {
+  productId?: string;
   productName: string;
   variantName: string;
+  packageName: string;
+  productUrl: string;
   category?: string;
   quantity: number;
   unitPrice: number;
@@ -95,7 +160,10 @@ function getCanonicalNotificationOrigin(): string {
   return 'https://golfcrater.com';
 }
 
-function buildEmailContent(body: Record<string, unknown>): {
+function buildEmailContent(
+  body: Record<string, unknown>,
+  detectedCountry = ''
+): {
   subject: string;
   text: string;
   html: string;
@@ -115,20 +183,33 @@ function buildEmailContent(body: Record<string, unknown>): {
   if (type === 'order' || type === 'order_cancelled') {
     const isCancelled = type === 'order_cancelled';
     const orderId = sanitizeLine(body.orderId, 60) || (isCancelled ? 'NOT-COMPLETED' : 'N/A');
+    const customerName = sanitizeLine(body.customerName, 140) || 'Not provided';
     const buyerEmail = sanitizeLine(body.buyerEmail, 254);
-    const contactHandle = sanitizeLine(body.contactHandle, 120) || 'Not provided';
-    const targetNotes = sanitizeText(body.targetNotes, 600);
+    const telegram = sanitizeLine(body.telegram, 120) || 'Not provided';
+    const whatsapp = sanitizeLine(body.whatsapp, 120) || 'Not provided';
+    const customerCountry =
+      sanitizeLine(body.customerCountry, 100) ||
+      sanitizeLine(detectedCountry, 100) ||
+      'Not provided';
+    const targetNotes = sanitizeText(body.targetNotes, 800);
     const cancelReason =
-      sanitizeLine(body.cancelReason, 200) ||
-      'Customer cancelled / closed checkout before completing payment';
-    const paymentMethod = sanitizeLine(body.paymentMethod, 80) || 'Not selected';
-    const paymentDetails = sanitizeText(body.paymentDetails, 600) || 'Payment not completed';
-    const paymentReference = sanitizeLine(body.paymentReference, 300) || (isCancelled ? 'Not paid / Not entered' : 'N/A');
-    const deliveryEta = sanitizeLine(body.deliveryEta, 120) || (isCancelled ? 'Not applicable (Order Incomplete)' : '1 - 3 Hours');
+      sanitizeLine(body.cancelReason, 220) ||
+      'Customer cancelled or exited after viewing Payment options without completing payment';
+    const paymentMethod = sanitizeLine(body.paymentMethod, 120) || 'Not selected';
+    const paymentDetails = sanitizeText(body.paymentDetails, 600);
+    const paymentReference =
+      sanitizeLine(body.paymentReference, 300) || (isCancelled ? 'Not paid / Not entered' : 'N/A');
     const promoCode = sanitizeLine(body.promoCode, 60);
     const subtotal = Number(body.subtotal) || 0;
     const discount = Number(body.discount) || 0;
     const total = Number(body.total) || 0;
+
+    let originBase = 'https://golfcrater.com';
+    try {
+      originBase = new URL(websiteUrl).origin;
+    } catch {
+      originBase = 'https://golfcrater.com';
+    }
 
     const rawItems = Array.isArray(body.items) ? body.items.slice(0, 50) : [];
     const items: NotifyOrderItem[] = rawItems.map((raw) => {
@@ -136,9 +217,20 @@ function buildEmailContent(body: Record<string, unknown>): {
       const qty = Math.max(1, Math.min(9999, Math.floor(Number(it.quantity) || 1)));
       const unitPrice = Math.max(0, Number(it.unitPrice) || 0);
       const lineTotal = Math.max(0, Number(it.lineTotal) || unitPrice * qty);
+      const productId = sanitizeLine(it.productId, 120);
+      const productName = sanitizeLine(it.productName, 180) || 'Digital Service';
+      const variantName = sanitizeLine(it.variantName, 180) || 'Standard Package';
+      const explicitPkg = sanitizeLine(it.packageName, 300);
+      const packageName = explicitPkg || `${productName} - ${variantName}`;
+      const fallbackUrl = productId ? `${originBase}/product/${encodeURIComponent(productId)}` : websiteUrl;
+      const productUrl = sanitizeHttpUrl(it.productUrl || fallbackUrl);
+
       return {
-        productName: sanitizeLine(it.productName, 180) || 'Digital Service',
-        variantName: sanitizeLine(it.variantName, 180) || 'Standard',
+        productId,
+        productName,
+        variantName,
+        packageName,
+        productUrl,
         category: sanitizeLine(it.category, 80),
         quantity: qty,
         unitPrice,
@@ -149,146 +241,169 @@ function buildEmailContent(body: Record<string, unknown>): {
 
     const fmtUsd = (n: number) => (Number.isFinite(n) ? n : 0).toFixed(2);
     const totalQuantity = items.reduce((sum, it) => sum + it.quantity, 0);
-    const orderStatusLabel = isCancelled
-      ? 'অর্ডারটি সম্পন্ন হয়নি (Order Incomplete / Cancelled Before Payment)'
-      : 'Order Submitted / Payment Reference Logged';
-    const subject = isCancelled
-      ? `[${websiteName}] অর্ডারটি সম্পন্ন হয়নি (Cancelled Order) - $${fmtUsd(total)} USD (${totalQuantity} qty)`
-      : `[${websiteName}] New Order #${orderId} - $${fmtUsd(total)} USD (${totalQuantity} qty) via ${paymentMethod}`;
 
-    const textItems = items
-      .map(
-        (it, i) =>
-          `${i + 1}. ${it.productName} — ${it.variantName}` +
-          (it.category ? ` [${it.category}]` : '') +
-          `\n   Quantity: ${it.quantity} | Unit Price: $${fmtUsd(it.unitPrice)} | Line Total: $${fmtUsd(it.lineTotal)}` +
-          (it.customRequirements ? `\n   Custom Requirements: ${it.customRequirements}` : '')
-      )
-      .join('\n\n');
+    const orderIdDisplay = isCancelled ? 'NOT-COMPLETED (Cancelled at Payment)' : `#${orderId}`;
+    const orderStatusLabel = isCancelled
+      ? 'Order Not Completed (Cancelled After Viewing Payment)'
+      : 'Order Submitted / Payment Reference Logged';
+
+    const orderItemsValue =
+      items
+        .map(
+          (it, i) =>
+            `${i + 1}. ${it.productName} (${it.variantName}) x${it.quantity} - $${fmtUsd(it.lineTotal)}`
+        )
+        .join('\n') || 'No items listed';
+
+    const packageNameValue =
+      items
+        .map((it, i) =>
+          items.length > 1
+            ? `${i + 1}. ${it.packageName} (Qty: ${it.quantity})`
+            : `${it.packageName} (Qty: ${it.quantity})`
+        )
+        .join('\n') || 'Not specified';
+
+    const uniqueItemUrls = Array.from(new Set(items.map((it) => it.productUrl).filter(Boolean)));
+    const orderItemsUrlValue =
+      uniqueItemUrls.length > 0 ? uniqueItemUrls.join('\n') : websiteUrl;
+
+    const discountSegment =
+      discount > 0
+        ? ` | Discount: -$${fmtUsd(discount)}${promoCode ? ` (${promoCode})` : ''}`
+        : '';
+
+    const totalPaidValue = isCancelled
+      ? `$0.00 Paid (Unpaid Order Total: $${fmtUsd(total)} USD | Subtotal: $${fmtUsd(subtotal)}${discountSegment})`
+      : `$${fmtUsd(total)} USD (Subtotal: $${fmtUsd(subtotal)}${discountSegment})`;
+
+    const paymentMethodValue = paymentDetails
+      ? `${paymentMethod} | ${paymentDetails.replace(/\n+/g, ' | ')}`
+      : paymentMethod;
+
+    const itemCustomNotes = items
+      .filter((it) => it.customRequirements)
+      .map((it) => `${it.packageName}: ${it.customRequirements}`)
+      .join(' | ');
+
+    const combinedNotesParts = [
+      targetNotes || '',
+      itemCustomNotes ? `Item Requirements: ${itemCustomNotes}` : '',
+      isCancelled ? `Cancel Reason: ${cancelReason}` : '',
+    ].filter(Boolean);
+
+    const notesValue = combinedNotesParts.length > 0 ? combinedNotesParts.join('\n') : 'Not provided';
+
+    // Exact 14-field serial order requested by the user
+    const orderedFields: Array<[string, string]> = [
+      ['Order_ID', orderIdDisplay],
+      ['Order_Status', orderStatusLabel],
+      ['Order_Items', orderItemsValue],
+      ['Package_Name', packageNameValue],
+      ['Order_Items_URL', orderItemsUrlValue],
+      ['Total_Paid', totalPaidValue],
+      ['Payment_Method', paymentMethodValue],
+      ['TxHash_/_Ref_ID', paymentReference],
+      ['Customer_Country', customerCountry],
+      ['Customer_Name', customerName],
+      ['Delivery_Email', buyerEmail || 'Not provided'],
+      ['Telegram', telegram],
+      ['Whatsapp', whatsapp],
+      ['Notes', notesValue],
+    ];
+
+    const subject = isCancelled
+      ? `[${websiteName}] Order Not Completed (Cancelled at Payment) - $${fmtUsd(total)} USD (${totalQuantity} qty)`
+      : `[${websiteName}] New Order #${orderId} - $${fmtUsd(total)} USD (${totalQuantity} qty) via ${paymentMethod}`;
 
     const text = [
       `=====================================================`,
       isCancelled
-        ? `অর্ডারটি সম্পন্ন হয়নি — INCOMPLETE / CANCELLED ORDER (${websiteName.toUpperCase()})`
-        : `NEW ORDER SUMMARY — ${websiteName.toUpperCase()}`,
+        ? `ORDER NOT COMPLETED — CANCELLED AT PAYMENT (${websiteName.toUpperCase()})`
+        : `NEW ORDER NOTIFICATION — ${websiteName.toUpperCase()}`,
+      `Date & Time: ${submittedAt}`,
       `=====================================================`,
-      `Order Status     : ${orderStatusLabel}`,
-      isCancelled ? `Cancel Reason    : ${cancelReason}` : null,
-      `Website Name     : ${websiteName}`,
-      `Website URL      : ${websiteUrl}`,
-      `Order ID         : ${isCancelled ? 'Not Completed (Cancelled)' : `#${orderId}`}`,
-      `Date & Time      : ${submittedAt}`,
-      `-----------------------------------------------------`,
-      `CUSTOMER DETAILS`,
-      `Buyer Email      : ${buyerEmail || 'Not provided'}`,
-      `Telegram/WhatsApp: ${contactHandle}`,
-      `Order Notes/Link : ${targetNotes || 'Not provided'}`,
-      `-----------------------------------------------------`,
-      `ORDER ITEMS (Total Quantity: ${totalQuantity})`,
-      textItems || 'No items listed',
-      `-----------------------------------------------------`,
-      `PAYMENT SUMMARY`,
-      `Payment Method   : ${paymentMethod}`,
-      `Payment Details  : ${paymentDetails}`,
-      `Reference / TxID : ${paymentReference}`,
-      `Subtotal         : $${fmtUsd(subtotal)} USD`,
-      discount > 0 ? `Discount         : -$${fmtUsd(discount)} USD${promoCode ? ` (${promoCode})` : ''}` : null,
-      `Grand Total      : $${fmtUsd(total)} USD`,
-      !isCancelled ? `Delivery SLA     : ${deliveryEta}` : null,
+      ...orderedFields.map(([label, val]) =>
+        val.includes('\n') ? `${label}:\n${val}` : `${label}: ${val}`
+      ),
       `=====================================================`,
-    ]
-      .filter(Boolean)
-      .join('\n');
-
-    const htmlItemRows = items
-      .map(
-        (it, i) => `
-          <tr>
-            <td style="padding:10px;border-bottom:1px solid #e2e8f0;font-size:13px;color:#0f172a;">
-              <strong>${i + 1}. ${escapeHtml(it.productName)}</strong><br/>
-              <span style="color:#475569;font-size:12px;">Variant: ${escapeHtml(it.variantName)}</span>
-              ${it.category ? `<br/><span style="color:#64748b;font-size:11px;">Category: ${escapeHtml(it.category)}</span>` : ''}
-              ${it.customRequirements ? `<br/><span style="color:#0f766e;font-size:11px;">Note: ${escapeHtml(it.customRequirements)}</span>` : ''}
-            </td>
-            <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:center;font-weight:700;font-size:13px;color:#0f172a;">${it.quantity}</td>
-            <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:right;font-size:13px;color:#334155;">$${fmtUsd(it.unitPrice)}</td>
-            <td style="padding:10px;border-bottom:1px solid #e2e8f0;text-align:right;font-weight:700;font-size:13px;color:${isCancelled ? '#b45309' : '#059669'};">$${fmtUsd(it.lineTotal)}</td>
-          </tr>`
-      )
-      .join('');
+    ].join('\n');
 
     const headerBg = isCancelled ? '#7c2d12' : '#0f172a';
     const accentColor = isCancelled ? '#fbbf24' : '#34d399';
-    const summaryBg = isCancelled ? '#fffbeb' : '#ecfdf5';
-    const summaryBorder = isCancelled ? '#fde68a' : '#a7f3d0';
-    const summaryText = isCancelled ? '#92400e' : '#064e3b';
+
+    const htmlFieldRows = orderedFields
+      .map(([label, value], idx) => {
+        const isUrlField = label === 'Order_Items_URL';
+        const isStatusField = label === 'Order_Status';
+        const isTotalField = label === 'Total_Paid';
+        const isTxField = label === 'TxHash_/_Ref_ID';
+
+        let renderedValue = escapeHtml(value).replace(/\n/g, '<br/>');
+        if (isUrlField) {
+          renderedValue = value
+            .split('\n')
+            .map((url) => {
+              const safeUrl = sanitizeHttpUrl(url);
+              return `<a href="${escapeHtml(safeUrl)}" style="color:#059669;text-decoration:underline;word-break:break-all;">${escapeHtml(safeUrl)}</a>`;
+            })
+            .join('<br/>');
+        }
+
+        const valueStyle = isStatusField
+          ? `font-weight:700;color:${isCancelled ? '#b45309' : '#059669'};`
+          : isTotalField
+          ? 'font-weight:800;color:#0f172a;'
+          : isTxField
+          ? 'font-family:monospace;font-weight:700;color:#0f172a;word-break:break-all;'
+          : 'color:#0f172a;word-break:break-word;';
+
+        return `
+          <tr style="background:${idx % 2 === 0 ? '#ffffff' : '#f8fafc'};">
+            <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:12px;font-weight:700;color:#475569;width:32%;vertical-align:top;white-space:nowrap;">
+              ${escapeHtml(label)}
+            </td>
+            <td style="padding:10px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;line-height:1.5;${valueStyle}">
+              ${renderedValue}
+            </td>
+          </tr>`;
+      })
+      .join('');
 
     const html = `
       <div style="font-family:Arial,Helvetica,sans-serif;max-width:680px;margin:0 auto;background:#ffffff;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;">
         <div style="background:${headerBg};color:#ffffff;padding:20px 24px;">
-          <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:${accentColor};font-weight:700;">${escapeHtml(websiteName)} — ${isCancelled ? 'Incomplete / Cancelled Order Alert' : 'New Order Alert'}</div>
-          <h2 style="margin:6px 0 0;font-size:20px;">${isCancelled ? `অর্ডারটি সম্পন্ন হয়নি — $${fmtUsd(total)} USD` : `Order #${escapeHtml(orderId)} — $${fmtUsd(total)} USD`}</h2>
-          <div style="margin-top:4px;font-size:12px;color:#e2e8f0;">${escapeHtml(submittedAt)} &bull; <a href="${escapeHtml(websiteUrl)}" style="color:${accentColor};text-decoration:none;">${escapeHtml(websiteUrl)}</a></div>
+          <div style="font-size:11px;letter-spacing:1px;text-transform:uppercase;color:${accentColor};font-weight:700;">
+            ${escapeHtml(websiteName)} — ${isCancelled ? 'Incomplete Order Alert (Cancelled at Payment)' : 'Instant Order Notification'}
+          </div>
+          <h2 style="margin:6px 0 0;font-size:20px;">
+            ${isCancelled ? `Order Not Completed — $${fmtUsd(total)} USD` : `Order #${escapeHtml(orderId)} — $${fmtUsd(total)} USD`}
+          </h2>
+          <div style="margin-top:4px;font-size:12px;color:#e2e8f0;">
+            ${escapeHtml(submittedAt)} &bull; <a href="${escapeHtml(websiteUrl)}" style="color:${accentColor};text-decoration:none;">${escapeHtml(websiteUrl)}</a>
+          </div>
         </div>
         <div style="padding:20px 24px;">
-          ${isCancelled ? `<div style="margin-bottom:16px;padding:12px 14px;background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;color:#92400e;font-size:13px;font-weight:700;">⚠️ অর্ডারটি সম্পন্ন হয়নি (Order Not Completed): পেমেন্ট সম্পন্ন না করেই কাস্টমার অর্ডারটি ক্যানসেল করেছে। নিচে কাস্টমারের দেওয়া সকল তথ্য দেওয়া হলো।</div>` : ''}
-          <h3 style="margin:0 0 10px;font-size:14px;color:#0f172a;text-transform:uppercase;letter-spacing:0.5px;">Customer &amp; Payment Information</h3>
-          <table style="width:100%;border-collapse:collapse;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;margin-bottom:20px;">
-            <tr><td style="padding:8px 12px;font-size:12px;color:#64748b;width:36%;">Order Status</td><td style="padding:8px 12px;font-size:13px;font-weight:700;color:${isCancelled ? '#b45309' : '#059669'};">${escapeHtml(orderStatusLabel)}</td></tr>
-            ${isCancelled ? `<tr><td style="padding:8px 12px;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">Cancel Reason</td><td style="padding:8px 12px;font-size:13px;color:#0f172a;border-top:1px solid #e2e8f0;">${escapeHtml(cancelReason)}</td></tr>` : ''}
-            <tr><td style="padding:8px 12px;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">Website Name</td><td style="padding:8px 12px;font-size:13px;font-weight:700;color:#0f172a;border-top:1px solid #e2e8f0;">${escapeHtml(websiteName)}</td></tr>
-            <tr><td style="padding:8px 12px;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">Buyer Email</td><td style="padding:8px 12px;font-size:13px;font-weight:700;color:#0f172a;border-top:1px solid #e2e8f0;">${escapeHtml(buyerEmail || 'Not provided')}</td></tr>
-            <tr><td style="padding:8px 12px;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">Telegram / WhatsApp</td><td style="padding:8px 12px;font-size:13px;color:#0f172a;border-top:1px solid #e2e8f0;">${escapeHtml(contactHandle)}</td></tr>
-            <tr><td style="padding:8px 12px;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">Target Link / Notes</td><td style="padding:8px 12px;font-size:12px;color:#0f172a;border-top:1px solid #e2e8f0;white-space:pre-line;">${escapeHtml(targetNotes || 'Not provided')}</td></tr>
-            <tr><td style="padding:8px 12px;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">Payment Method</td><td style="padding:8px 12px;font-size:13px;font-weight:700;color:${isCancelled ? '#b45309' : '#059669'};border-top:1px solid #e2e8f0;">${escapeHtml(paymentMethod)}</td></tr>
-            <tr><td style="padding:8px 12px;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">Payment Details</td><td style="padding:8px 12px;font-size:12px;color:#0f172a;border-top:1px solid #e2e8f0;white-space:pre-line;">${escapeHtml(paymentDetails)}</td></tr>
-            <tr><td style="padding:8px 12px;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">Reference / TxID</td><td style="padding:8px 12px;font-size:12px;font-family:monospace;font-weight:700;color:#0f172a;border-top:1px solid #e2e8f0;word-break:break-all;">${escapeHtml(paymentReference)}</td></tr>
-            <tr><td style="padding:8px 12px;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">Total Quantity</td><td style="padding:8px 12px;font-size:13px;font-weight:700;color:#0f172a;border-top:1px solid #e2e8f0;">${totalQuantity} item(s)</td></tr>
+          ${
+            isCancelled
+              ? `<div style="margin-bottom:16px;padding:12px 14px;background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;color:#92400e;font-size:13px;font-weight:700;">Order Not Completed: The customer reached the Payment step and cancelled or left without completing payment. All entered details are listed below.</div>`
+              : ''
+          }
+          <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;">
+            <tbody>
+              ${htmlFieldRows}
+            </tbody>
           </table>
-
-          <h3 style="margin:0 0 10px;font-size:14px;color:#0f172a;text-transform:uppercase;letter-spacing:0.5px;">${isCancelled ? 'Selected Products (Not Paid)' : 'Ordered Products'}</h3>
-          <table style="width:100%;border-collapse:collapse;border:1px solid #e2e8f0;">
-            <thead>
-              <tr style="background:#f1f5f9;">
-                <th style="padding:10px;text-align:left;font-size:12px;color:#475569;">Product &amp; Variant</th>
-                <th style="padding:10px;text-align:center;font-size:12px;color:#475569;">Qty</th>
-                <th style="padding:10px;text-align:right;font-size:12px;color:#475569;">Unit</th>
-                <th style="padding:10px;text-align:right;font-size:12px;color:#475569;">Total</th>
-              </tr>
-            </thead>
-            <tbody>${htmlItemRows}</tbody>
-          </table>
-
-          <div style="margin-top:16px;padding:14px;background:${summaryBg};border:1px solid ${summaryBorder};border-radius:8px;text-align:right;">
-            <div style="font-size:12px;color:${summaryText};">Subtotal: $${fmtUsd(subtotal)} USD</div>
-            ${discount > 0 ? `<div style="font-size:12px;color:${summaryText};">Discount${promoCode ? ` (${escapeHtml(promoCode)})` : ''}: -$${fmtUsd(discount)} USD</div>` : ''}
-            <div style="font-size:18px;font-weight:800;color:${summaryText};margin-top:4px;">${isCancelled ? 'Order Amount (Unpaid)' : 'Grand Total'}: $${fmtUsd(total)} USD</div>
-          </div>
         </div>
       </div>`;
 
     const formFields: Record<string, string> = {
       _subject: subject,
       ...(isValidEmail(buyerEmail) ? { _replyto: buyerEmail } : {}),
-      'Order Status': orderStatusLabel,
-      ...(isCancelled ? { 'Cancel Reason': cancelReason } : {}),
-      'Website Name': websiteName,
-      'Website URL': websiteUrl,
-      'Order ID': isCancelled ? 'Not Completed (Cancelled)' : `#${orderId}`,
-      'Date & Time': submittedAt,
-      'Buyer Email': buyerEmail || 'Not provided',
-      'Telegram / WhatsApp': contactHandle,
-      'Target Link / Order Instructions': targetNotes || 'Not provided',
-      'Total Quantity': `${totalQuantity} item(s)`,
-      'Items (Full Details)': textItems || 'No items listed',
-      Subtotal: `$${fmtUsd(subtotal)} USD`,
-      Discount: discount > 0 ? `-$${fmtUsd(discount)} USD${promoCode ? ` (${promoCode})` : ''}` : '$0.00',
-      [isCancelled ? 'Total Amount (Unpaid)' : 'Grand Total Paid']: `$${fmtUsd(total)} USD`,
-      'Payment Method': paymentMethod,
-      'Payment Details': paymentDetails,
-      'Payment Reference / TxID': paymentReference,
-      ...(!isCancelled ? { 'Delivery SLA': deliveryEta } : {}),
     };
+    for (const [key, val] of orderedFields) {
+      formFields[key] = val;
+    }
 
     return {
       subject,
@@ -476,6 +591,8 @@ async function startServer() {
 
   // Trust reverse proxies (Google Cloud Run / load balancers)
   app.set('trust proxy', true);
+  // Gzip compression for fast page, bundle, JSON, and XML delivery
+  app.use(compression({ threshold: 1024 }));
   app.use(express.json({ limit: '50kb' }));
   app.use(express.text({ type: 'text/plain', limit: '50kb' }));
 
@@ -516,7 +633,18 @@ async function startServer() {
 
   // API Healthcheck route
   app.get('/api/health', (req: Request, res: Response) => {
-    res.json({ status: 'ok', time: new Date().toISOString() });
+    res.json({
+      status: 'ok',
+      smtpConfigured: Boolean(process.env.SMTP_USER && process.env.SMTP_PASS),
+      time: new Date().toISOString(),
+    });
+  });
+
+  // Fast country auto-detection endpoint from proxy/CDN geo headers
+  app.get('/api/geo', (req: Request, res: Response) => {
+    const detected = detectCountryFromRequest(req);
+    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.json(detected);
   });
 
   // Order, Cancelled-Order & Form Submission Email Notification Endpoint
@@ -540,26 +668,17 @@ async function startServer() {
       return res.status(400).json({ ok: false, error: 'Invalid request payload.' });
     }
 
-    const emailContent = buildEmailContent(body);
+    const detectedGeo = detectCountryFromRequest(req);
+    const emailContent = buildEmailContent(body, detectedGeo.country);
     if (!emailContent) {
       return res.status(400).json({ ok: false, error: 'Invalid or incomplete submission data.' });
     }
 
-    // 1. Primary: Direct SMTP via Nodemailer when credentials are configured in environment
-    if (process.env.SMTP_USER && process.env.SMTP_PASS) {
+    // 1. Primary: Instant pooled Gmail / SMTP delivery (1-2s latency, zero repeated TLS handshakes)
+    const smtpTransporter = getPooledSmtpTransporter();
+    if (smtpTransporter) {
       try {
-        const smtpPort = Number(process.env.SMTP_PORT || 465);
-        const transporter = nodemailer.createTransport({
-          host: process.env.SMTP_HOST || 'smtp.gmail.com',
-          port: smtpPort,
-          secure: smtpPort === 465,
-          auth: {
-            user: process.env.SMTP_USER,
-            pass: process.env.SMTP_PASS,
-          },
-        });
-
-        await transporter.sendMail({
+        await smtpTransporter.sendMail({
           from: process.env.SMTP_FROM || `"${SITE_NAME} Notifications" <${process.env.SMTP_USER}>`,
           to: NOTIFICATION_EMAIL,
           replyTo: emailContent.replyTo,
@@ -571,6 +690,8 @@ async function startServer() {
         return res.json({ ok: true, deliveredByServer: true, provider: 'smtp' });
       } catch (err) {
         console.error('SMTP email delivery failed:', err instanceof Error ? err.message : 'Unknown error');
+        // Reset pooled transporter if connection broke so next attempt reconnects cleanly
+        pooledSmtpTransporter = null;
       }
     }
 
@@ -579,6 +700,7 @@ async function startServer() {
       try {
         const resendResp = await fetch('https://api.resend.com/emails', {
           method: 'POST',
+          signal: AbortSignal.timeout(8000),
           headers: {
             Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
             'Content-Type': 'application/json',
@@ -601,13 +723,13 @@ async function startServer() {
       }
     }
 
-    // 3. Tertiary: Server-side FormSubmit AJAX relay with fixed canonical Origin/Referer
-    // (Bypasses browser CORS, adblockers, iframe referrer stripping, and tab-close aborts)
+    // 3. Backup: Server-side FormSubmit AJAX relay with canonical Origin/Referer
     try {
       const canonicalOrigin = getCanonicalNotificationOrigin();
       const formSubmitEndpoint = `https://formsubmit.co/ajax/${encodeURIComponent(NOTIFICATION_EMAIL)}`;
       const fsResp = await fetch(formSubmitEndpoint, {
         method: 'POST',
+        signal: AbortSignal.timeout(8000),
         headers: {
           'Content-Type': 'application/json',
           Accept: 'application/json',
@@ -653,7 +775,7 @@ async function startServer() {
       console.error('Server FormSubmit relay failed:', err instanceof Error ? err.message : 'Unknown error');
     }
 
-    // 4. Fallback instruction for browser client
+    // 4. Fallback instruction for browser AJAX client (never navigates away)
     return res.json({ ok: true, deliveredByServer: false, fallbackRequired: true });
   });
 
@@ -845,6 +967,13 @@ Sitemap: https://golfcrater.com/sitemap.xml
 
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://0.0.0.0:${PORT} in ${isProd ? 'production' : 'development'} mode`);
+    // Warm up pooled Gmail SMTP connection in the background for sub-second order alerts
+    const smtp = getPooledSmtpTransporter();
+    if (smtp) {
+      smtp.verify().catch(() => {
+        pooledSmtpTransporter = null;
+      });
+    }
   });
 }
 

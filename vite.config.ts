@@ -33,6 +33,8 @@ export default defineConfig(() => {
           './src/pages/ShopPage.tsx',
           './src/pages/CategoryPage.tsx',
           './src/pages/ProductPage.tsx',
+          './src/components/CartDrawer.tsx',
+          './src/components/CheckoutModal.tsx',
         ],
       },
     },
@@ -43,6 +45,7 @@ export default defineConfig(() => {
         'react/jsx-runtime',
         'lucide-react',
         'canvas-confetti',
+        'qrcode',
       ],
       esbuildOptions: {
         target: 'es2020',
