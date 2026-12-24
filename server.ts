@@ -15,9 +15,15 @@ const SITE_NAME = 'GolfCrater';
 
 // Reusable pooled SMTP transporter for instant (1-2s) Gmail / SMTP delivery
 let pooledSmtpTransporter: Transporter | null = null;
+let smtpVerifyState: 'not_configured' | 'checking' | 'connected' | 'error' = 'not_configured';
+let smtpVerifyCode = '';
+let lastSmtpVerifyAt = 0;
 
 function getPooledSmtpTransporter(): Transporter | null {
-  if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
+  const smtpUser = (process.env.SMTP_USER || '').trim();
+  const smtpPass = (process.env.SMTP_PASS || '').replace(/\s+/g, '');
+  if (!smtpUser || !smtpPass) {
+    smtpVerifyState = 'not_configured';
     return null;
   }
   if (!pooledSmtpTransporter) {
@@ -26,19 +32,48 @@ function getPooledSmtpTransporter(): Transporter | null {
       pool: true,
       maxConnections: 5,
       maxMessages: Infinity,
-      host: process.env.SMTP_HOST || 'smtp.gmail.com',
+      host: (process.env.SMTP_HOST || 'smtp.gmail.com').trim(),
       port: smtpPort,
       secure: smtpPort === 465,
       connectionTimeout: 8000,
       greetingTimeout: 8000,
       socketTimeout: 12000,
       auth: {
-        user: process.env.SMTP_USER,
-        pass: process.env.SMTP_PASS,
+        user: smtpUser,
+        pass: smtpPass,
       },
     });
   }
   return pooledSmtpTransporter;
+}
+
+async function verifySmtpConnection(force = false): Promise<{ state: string; code: string }> {
+  const smtp = getPooledSmtpTransporter();
+  if (!smtp) {
+    smtpVerifyState = 'not_configured';
+    smtpVerifyCode = '';
+    return { state: smtpVerifyState, code: smtpVerifyCode };
+  }
+  const now = Date.now();
+  if (!force && smtpVerifyState === 'connected' && now - lastSmtpVerifyAt < 60_000) {
+    return { state: smtpVerifyState, code: smtpVerifyCode };
+  }
+  if (!force && now - lastSmtpVerifyAt < 15_000 && smtpVerifyState !== 'not_configured') {
+    return { state: smtpVerifyState, code: smtpVerifyCode };
+  }
+  smtpVerifyState = 'checking';
+  lastSmtpVerifyAt = now;
+  try {
+    await smtp.verify();
+    smtpVerifyState = 'connected';
+    smtpVerifyCode = '';
+  } catch (err) {
+    const e = err as { code?: string; responseCode?: number };
+    smtpVerifyState = 'error';
+    smtpVerifyCode = e?.code || (e?.responseCode ? `SMTP_${e.responseCode}` : 'VERIFY_FAILED');
+    pooledSmtpTransporter = null;
+  }
+  return { state: smtpVerifyState, code: smtpVerifyCode };
 }
 
 const regionDisplayNames =
@@ -632,10 +667,16 @@ async function startServer() {
   });
 
   // API Healthcheck route
-  app.get('/api/health', (req: Request, res: Response) => {
+  app.get('/api/health', async (req: Request, res: Response) => {
+    const shouldCheckSmtp = req.query.verify === '1';
+    const smtpStatus = shouldCheckSmtp
+      ? await verifySmtpConnection(false)
+      : { state: smtpVerifyState, code: smtpVerifyCode };
     res.json({
       status: 'ok',
-      smtpConfigured: Boolean(process.env.SMTP_USER && process.env.SMTP_PASS),
+      smtpConfigured: Boolean(process.env.SMTP_USER?.trim() && process.env.SMTP_PASS?.trim()),
+      smtpStatus: smtpStatus.state,
+      ...(smtpStatus.code ? { smtpCode: smtpStatus.code } : {}),
       time: new Date().toISOString(),
     });
   });
@@ -968,12 +1009,7 @@ Sitemap: https://golfcrater.com/sitemap.xml
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://0.0.0.0:${PORT} in ${isProd ? 'production' : 'development'} mode`);
     // Warm up pooled Gmail SMTP connection in the background for sub-second order alerts
-    const smtp = getPooledSmtpTransporter();
-    if (smtp) {
-      smtp.verify().catch(() => {
-        pooledSmtpTransporter = null;
-      });
-    }
+    void verifySmtpConnection(true);
   });
 }
 
